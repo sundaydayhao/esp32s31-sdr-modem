@@ -2,7 +2,7 @@
 
 ## 接线与上电
 
-1. RTL-SDR 接收棒插入开发板的 USB Host 口，给开发板和屏幕供电。调试口是独立的 USB Serial/JTAG。
+1. RTL-SDR 接收棒插入开发板的 USB Host 口，给开发板和屏幕供电。调试口是独立的 USB Serial/JTAG 或 UART。
 2. 上电默认 WFM、100 MHz。
 3. 扬声器口 SPK+/SPK− 是 D 类功放的桥接输出，接无源扬声器；**SPK− 不是地**，不能当耳机或线路输出接。
 
@@ -33,6 +33,7 @@
 | WFM / NFM / AM | 监听；WFM 为单声道、50 µs 去加重，无立体声和 RDS |
 | USB / LSB | 监听，或送入 PSK Modem 解码（音频通带约 300～3300 Hz） |
 | CW | 700 Hz 音调，带宽约 ±300 Hz；表盘频率就是载波频率 |
+| AM / SAM / NFM / USB / LSB / DSB | 硬件调谐在表盘频率下方 72 kHz，解调时数字移回，使 ADC 直流偏置落在信道外。频谱中心因此是硬件频率，表盘光标在中心右侧四分之一处；回放录制的 IQ 不做偏移 |
 | DSB | 抑制载波双边带，Costas 环恢复载波 |
 | DRM IF | 不解码 DRM：把 10 kHz 信道搬到 12 kHz 中频从音频口输出，交给外部 DRM 解码软件 |
 | AIS | 162 MHz，同时解码 A/B 两个信道；显示位置、航速航向、船名 |
@@ -95,7 +96,7 @@
 
 ## 串口命令
 
-USB Serial/JTAG，一行一条，可带 `@` 前缀。
+USB Serial/JTAG 或 UART0（CP210x，115200），一行一条，可带 `@` 前缀。
 
 ### 接收机
 

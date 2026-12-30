@@ -59,5 +59,5 @@ idf_component_register(
         "sdr_web.c"
         "sdr_serial.c"
     INCLUDE_DIRS "." "port"
-    REQUIRES codec2 espressif__esp-dsp espressif__libpng esp_http_client esp-tls mbedtls esp_timer esp_driver_gpio esp_driver_i2s esp_driver_usb_serial_jtag esp_driver_i2c esp_lcd espressif__esp_lvgl_port esp_codec_dev lvgl psk_rtty esp_wifi esp_netif bt esp_event esp_http_server nvs_flash app_update esp_app_format bootloader_support espressif__cjson usb fatfs esp_driver_sdmmc sdmmc
+    REQUIRES codec2 espressif__esp-dsp espressif__libpng esp_http_client esp-tls mbedtls esp_timer esp_driver_gpio esp_driver_i2s esp_driver_usb_serial_jtag esp_driver_uart esp_driver_i2c esp_lcd espressif__esp_lvgl_port esp_codec_dev lvgl psk_rtty esp_wifi esp_netif bt esp_event esp_http_server nvs_flash app_update esp_app_format bootloader_support espressif__cjson usb fatfs esp_driver_sdmmc sdmmc
 )

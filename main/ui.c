@@ -7,6 +7,7 @@
 
 #include "audio_input.h"
 #include "display.h"
+#include "driver/uart.h"
 #include "driver/usb_serial_jtag.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -433,6 +434,8 @@ static control_cmd_t poll_serial_command(const display_state_t *display_state)
 
     do {
         len = usb_serial_jtag_read_bytes(data, sizeof(data), 0);
+        /* The Korvo-1 debug connector is usually the UART bridge. */
+        if (len <= 0) len = uart_read_bytes(UART_NUM_0, data, sizeof(data), 0);
         if (len <= 0) {
             break;
         }
@@ -475,6 +478,11 @@ esp_err_t ui_init(void)
     esp_err_t usb_err = usb_serial_jtag_driver_install(&usb_cfg);
     if (usb_err != ESP_OK) {
         ESP_LOGW(TAG, "USB serial/JTAG RX driver not installed: %s", esp_err_to_name(usb_err));
+    }
+
+    usb_err = uart_driver_install(UART_NUM_0, 512, 0, 0, NULL, 0);
+    if (usb_err != ESP_OK) {
+        ESP_LOGW(TAG, "UART RX driver not installed: %s", esp_err_to_name(usb_err));
     }
 
     ESP_LOGI(TAG, "LCD and USB controls ready; no GPIO button input");

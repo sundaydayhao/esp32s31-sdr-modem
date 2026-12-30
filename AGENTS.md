@@ -1,6 +1,6 @@
 # ESP32 SDR Modem
 
-Target: ESP32-S31-Korvo-1, ESP-IDF 6.1 (esp32s31 is a preview target).
+Target: ESP32-S31-Korvo-1, ESP-IDF 6.1.1 or later (the first release with esp32s31 as a supported target).
 Work directly on `main`.
 
 Build: `powershell -ExecutionPolicy Bypass -File tools/run_idf_build.ps1`.

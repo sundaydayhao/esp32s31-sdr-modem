@@ -170,7 +170,7 @@ static esp_err_t panel_start(esp_lcd_panel_handle_t *panel)
         .in_color_format = LCD_COLOR_FMT_RGB565,
         .out_color_format = LCD_COLOR_FMT_RGB565,
         .num_fbs = 1,
-        .bounce_buffer_size_px = 20 * BSP_LCD_H_RES,
+        .bounce_buffer_size_px = 10 * BSP_LCD_H_RES,
         .dma_burst_size = 64,
         .hsync_gpio_num = CONFIG_LCD_HSYNC_GPIO,
         .vsync_gpio_num = CONFIG_LCD_VSYNC_GPIO,

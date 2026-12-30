@@ -102,15 +102,23 @@ typedef struct {
     uint8_t rx_pair1[VIT_MAX_TRACEBACK];
 } fec_branch_state_t;
 
+/* The full-trellis metrics are 192 KiB. The ESP32-S31 has 512 KiB of internal
+ * RAM for code, data and the LCD bounce buffers, so they go to PSRAM there. */
+#if defined(ESP_PLATFORM) && CONFIG_IDF_TARGET_ESP32S31
+#define PSK_METRIC_BSS PSK_SDRAM_BSS
+#else
+#define PSK_METRIC_BSS PSK_FAST_BSS
+#endif
+
 static unsigned char s_varicode_decode[2048];
 static unsigned char s_mfsk_decode[4096];
 static int s_tables_ready;
 static uint8_t s_vit_out_pair[VIT_MAX_STATES / 2U] PSK_FAST_BSS;
 static uint8_t s_vit_decisions0[VIT_MAX_TRACEBACK][4096] PSK_SDRAM_BSS;
 static uint8_t s_vit_decisions1[VIT_MAX_TRACEBACK][4096] PSK_SDRAM_BSS;
-PSK_ALIGN16 static int16_t s_vit_metrics0_a[VIT_MAX_STATES] PSK_FAST_BSS;
-PSK_ALIGN16 static int16_t s_vit_metrics0_b[VIT_MAX_STATES] PSK_FAST_BSS;
-PSK_ALIGN16 static int16_t s_vit_metrics1_a[VIT_MAX_STATES] PSK_FAST_BSS;
+PSK_ALIGN16 static int16_t s_vit_metrics0_a[VIT_MAX_STATES] PSK_METRIC_BSS;
+PSK_ALIGN16 static int16_t s_vit_metrics0_b[VIT_MAX_STATES] PSK_METRIC_BSS;
+PSK_ALIGN16 static int16_t s_vit_metrics1_a[VIT_MAX_STATES] PSK_METRIC_BSS;
 /* Two live vectors plus one shared destination: 192 KiB instead of 256 KiB.
  * FEC branches run serially on the audio task, so their destination is reusable. */
 static int16_t *s_vit_large_scratch = s_vit_metrics0_b;

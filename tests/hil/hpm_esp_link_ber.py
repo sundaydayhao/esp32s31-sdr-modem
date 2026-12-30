@@ -15,7 +15,7 @@ from typing import BinaryIO
 
 import serial
 
-IDF_PYSERIAL_SITE = Path(r"C:\Espressif\tools\python\v6.1\venv\Lib\site-packages")
+IDF_PYSERIAL_SITE = Path(r"C:\Espressif\tools\python\v6.1.1\venv\Lib\site-packages")
 if not hasattr(serial, "Serial") and IDF_PYSERIAL_SITE.exists():
     sys.path.insert(0, str(IDF_PYSERIAL_SITE))
     sys.modules.pop("serial", None)

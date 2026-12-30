@@ -2,7 +2,7 @@
 
 ## 工具链
 
-- ESP-IDF **6.1**，目标 ESP32-S31（预览目标，`idf.py` 需加 `--preview`）
+- ESP-IDF **6.1.1** 或更高（从该版本起 ESP32-S31 为正式支持目标），目标 ESP32-S31
 - 主机测试：C 编译器与 CMake 3.16+（Windows 用 `C:\cygwin64` 的 gcc）
 - Android：见 [Android App](ANDROID.md)
 
@@ -29,7 +29,7 @@ powershell -ExecutionPolicy Bypass -File tools/run_idf_build.ps1
 其他环境激活 ESP-IDF 后：
 
 ```
-idf.py --preview -B build build
+idf.py -B build build
 ```
 
 产物 `build/esp32_sdr_modem.bin`。
