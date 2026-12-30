@@ -15,12 +15,14 @@ static TaskHandle_t s_host_task;
 static bool s_started;
 static bool s_root_powered;
 
+#if CONFIG_USB_HOST_ENABLE_ENUM_FILTER_CALLBACK
 static bool enum_filter_cb(const usb_device_desc_t *dev_desc, uint8_t *bConfigurationValue)
 {
     (void)dev_desc;
     *bConfigurationValue = 1;
     return true;
 }
+#endif
 
 static void usb_host_task(void *arg)
 {
@@ -32,7 +34,7 @@ static void usb_host_task(void *arg)
 #if CONFIG_USB_HOST_ENABLE_ENUM_FILTER_CALLBACK
         .enum_filter_cb = enum_filter_cb,
 #endif
-        .peripheral_map = 0,
+        .peripheral_map = 0, /* default controller: the Type-A host port */
     };
 
     esp_err_t ret = usb_host_install(&host_config);
@@ -86,7 +88,7 @@ esp_err_t usb_host_service_start(void)
                                             "usb_host",
                                             4096,
                                             xTaskGetCurrentTaskHandle(),
-                                            5,
+                                            USB_HOST_DAEMON_PRIORITY,
                                             &s_host_task,
                                             0);
     ESP_RETURN_ON_FALSE(ok == pdTRUE, ESP_ERR_NO_MEM, TAG, "failed to create USB host task");
@@ -119,4 +121,11 @@ esp_err_t usb_host_service_power_on(void)
         vTaskDelay(pdMS_TO_TICKS(USB_ROOT_POWER_SETTLE_MS));
     }
     return ret;
+}
+
+esp_err_t usb_host_service_restart_port(void)
+{
+    if (!s_started) return ESP_ERR_INVALID_STATE;
+    s_root_powered = false;
+    return usb_host_service_power_on();
 }

@@ -937,7 +937,7 @@ CONFIG_IDF_TARGET_ARCH="riscv"
 # default:
 CONFIG_IDF_TARGET="esp32s31"
 # default:
-CONFIG_IDF_INIT_VERSION="6.2.0"
+CONFIG_IDF_INIT_VERSION="6.1.0"
 # default:
 CONFIG_IDF_TARGET_ESP32S31=y
 # default:
@@ -973,6 +973,8 @@ CONFIG_APP_BUILD_USE_FLASH_SECTIONS=y
 #
 # App Update config
 #
+# default:
+# CONFIG_SECURE_SIGNED_DATA_PARTITION is not set
 # end of App Update config
 
 #
@@ -991,8 +993,9 @@ CONFIG_BOOTLOADER_PROJECT_VER=1
 #
 # Application Rollback
 #
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 # default:
-# CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE is not set
+# CONFIG_BOOTLOADER_APP_ANTI_ROLLBACK is not set
 # end of Application Rollback
 
 #
@@ -1092,19 +1095,35 @@ CONFIG_BOOTLOADER_RESERVE_RTC_SIZE=0
 # Security features
 #
 # default:
+CONFIG_SECURE_SIGNED_ON_UPDATE=y
+# default:
+CONFIG_SECURE_SIGNED_APPS=y
+# default:
 CONFIG_SECURE_BOOT_V2_RSA_SUPPORTED=y
 # default:
 CONFIG_SECURE_BOOT_V2_PREFERRED=y
-# default:
-# CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT is not set
+CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT=y
+CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME=y
 # default:
 CONFIG_SECURE_BOOT_IMAGE_DIGEST_LEN=32
 # default:
 CONFIG_SECURE_BOOT_ROM_FAST_WAKE_RESERVE_SIZE=0
+CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT=y
 # default:
 # CONFIG_SECURE_BOOT is not set
+CONFIG_SECURE_BOOT_BUILD_SIGNED_BINARIES=y
+CONFIG_SECURE_BOOT_SIGNING_KEY="../esp32-sdr-keys/ota_signing_key.pem"
 # default:
 # CONFIG_SECURE_FLASH_ENC_ENABLED is not set
+
+#
+# Potentially insecure options
+#
+# default:
+# CONFIG_SECURE_BOOT_ALLOW_SHORT_APP_PARTITION is not set
+# default:
+# CONFIG_SECURE_BOOT_SKIP_WRITE_PROTECTION_SCA is not set
+# end of Potentially insecure options
 # end of Security features
 
 #
@@ -1215,24 +1234,16 @@ CONFIG_ESPTOOLPY_FLASHFREQ_80M=y
 CONFIG_ESPTOOLPY_FLASHFREQ_VAL=80
 # default:
 CONFIG_ESPTOOLPY_FLASHFREQ="80m"
-# default:
 # CONFIG_ESPTOOLPY_FLASHSIZE_1MB is not set
-# default:
-CONFIG_ESPTOOLPY_FLASHSIZE_2MB=y
-# default:
+# CONFIG_ESPTOOLPY_FLASHSIZE_2MB is not set
 # CONFIG_ESPTOOLPY_FLASHSIZE_4MB is not set
-# default:
 # CONFIG_ESPTOOLPY_FLASHSIZE_8MB is not set
-# default:
-# CONFIG_ESPTOOLPY_FLASHSIZE_16MB is not set
-# default:
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
 # CONFIG_ESPTOOLPY_FLASHSIZE_32MB is not set
-# default:
 # CONFIG_ESPTOOLPY_FLASHSIZE_64MB is not set
-# default:
 # CONFIG_ESPTOOLPY_FLASHSIZE_128MB is not set
 # default:
-CONFIG_ESPTOOLPY_FLASHSIZE="2MB"
+CONFIG_ESPTOOLPY_FLASHSIZE="16MB"
 # default:
 # CONFIG_ESPTOOLPY_HEADER_FLASHSIZE_UPDATE is not set
 # default:
@@ -1262,62 +1273,65 @@ CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 # default:
 CONFIG_PARTITION_TABLE_FILENAME="partitions.csv"
-# default:
-CONFIG_PARTITION_TABLE_OFFSET=0x8000
+CONFIG_PARTITION_TABLE_OFFSET=0x10000
 # default:
 CONFIG_PARTITION_TABLE_MD5=y
 # end of Partition Table
 
 #
-# RTL-SDR Waterfall
+# Device identity
 #
+CONFIG_SDR_DEVICE_NAME="ESP32-SDR"
+# end of Device identity
 
 #
-# Radio
+# Aircraft map (online tiles)
 #
 # default:
-CONFIG_RTLSDR_BASEBAND_INIT=y
+CONFIG_PSK_MAP_TILE_URL="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 # default:
-CONFIG_RTLSDR_CENTER_FREQ_HZ=100000000
-CONFIG_RTLSDR_SAMPLE_RATE=288000
+CONFIG_PSK_MAP_OVERLAY_URL=""
+# default:
+CONFIG_PSK_MAP_ATTRIBUTION="© OpenStreetMap contributors"
+# default:
+CONFIG_PSK_MAP_USER_AGENT="SDR-Receiver/1.0"
+# end of Aircraft map (online tiles)
+
+#
+# RTL-SDR USB receiver
+#
+CONFIG_RTLSDR_NUM_TRANSFERS=4
 CONFIG_RTLSDR_BULK_TRANSFER_SIZE=4096
-CONFIG_RTLSDR_NUM_TRANSFERS=8
-# default:
-CONFIG_RTLSDR_TUNER_GAIN_TENTHS_DB=0
-# end of Radio
+# end of RTL-SDR USB receiver
 
 #
-# FFT
+# Korvo-1 board
 #
-# default:
-CONFIG_WATERFALL_FFT_SIZE=512
-# default:
-CONFIG_WATERFALL_AVERAGE_SHIFT=2
-CONFIG_WATERFALL_TARGET_FPS=20
-# default:
-CONFIG_WATERFALL_DB_MIN=-80
-# default:
-CONFIG_WATERFALL_DB_MAX=-20
-# end of FFT
 
 #
-# FM Receiver
+# Audio
 #
-# CONFIG_FM_RECEIVER_NFM_MODE is not set
-CONFIG_FM_RECEIVER_AUDIO_RATE_HZ=48000
-CONFIG_FM_RECEIVER_VOLUME_PERCENT=35
-CONFIG_FM_RECEIVER_AUDIO_OUTPUT=y
+# default:
 CONFIG_FM_RECEIVER_AUDIO_I2C_PORT=0
+# default:
 CONFIG_FM_RECEIVER_AUDIO_I2C_SDA_GPIO=0
+# default:
 CONFIG_FM_RECEIVER_AUDIO_I2C_SCL_GPIO=1
+# default:
 CONFIG_FM_RECEIVER_AUDIO_I2S_PORT=1
+# default:
 CONFIG_FM_RECEIVER_AUDIO_I2S_MCLK_GPIO=-1
+# default:
 CONFIG_FM_RECEIVER_AUDIO_I2S_BCLK_GPIO=3
+# default:
 CONFIG_FM_RECEIVER_AUDIO_I2S_WS_GPIO=4
+# default:
 CONFIG_FM_RECEIVER_AUDIO_I2S_DOUT_GPIO=5
+# default:
 CONFIG_FM_RECEIVER_AUDIO_I2S_DIN_GPIO=6
+# default:
 CONFIG_FM_RECEIVER_AUDIO_PA_GPIO=7
-# end of FM Receiver
+# end of Audio
 
 #
 # LCD
@@ -1425,7 +1439,7 @@ CONFIG_TOUCH_RST_GPIO=-1
 # default:
 # CONFIG_TOUCH_MIRROR_Y is not set
 # end of Touch
-# end of RTL-SDR Waterfall
+# end of Korvo-1 board
 
 #
 # Compiler options
@@ -1509,12 +1523,24 @@ CONFIG_COMPILER_CXX_GLIBCXX_CONSTEXPR_NO_CHANGE=y
 #
 # Bluetooth
 #
+CONFIG_BT_ENABLED=y
+# CONFIG_BT_BLUEDROID_ENABLED is not set
+CONFIG_BT_NIMBLE_ENABLED=y
+# CONFIG_BT_CONTROLLER_ONLY is not set
 # default:
-# CONFIG_BT_ENABLED is not set
+CONFIG_BT_CONTROLLER_ENABLED=y
+# default:
+# CONFIG_BT_CONTROLLER_DISABLED is not set
 
 #
 # Common Options
 #
+# default:
+CONFIG_BT_ALARM_MAX_NUM=50
+# default:
+CONFIG_BT_SMP_CRYPTO_STACK_TINYCRYPT=y
+# default:
+# CONFIG_BT_SMP_CRYPTO_STACK_MBEDTLS is not set
 
 #
 # BT Logs
@@ -1543,48 +1569,727 @@ CONFIG_COMPILER_CXX_GLIBCXX_CONSTEXPR_NO_CHANGE=y
 # default:
 # CONFIG_BT_LE_USED_MEM_STATISTICS_ENABLED is not set
 # end of Common Options
+
+#
+# NimBLE Options
+#
+
+#
+# General
+#
+# CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_INTERNAL is not set
+CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y
+# CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_DEFAULT is not set
+# default:
+CONFIG_BT_NIMBLE_PINNED_TO_CORE=0
+# default:
+CONFIG_BT_NIMBLE_PINNED_TO_CORE_0=y
+# default:
+# CONFIG_BT_NIMBLE_PINNED_TO_CORE_1 is not set
+# default:
+CONFIG_BT_NIMBLE_HOST_TASK_STACK_SIZE=4096
+# end of General
+
+#
+# Roles and Profiles
+#
+# CONFIG_BT_NIMBLE_ROLE_CENTRAL is not set
+# default:
+CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=y
+# default:
+CONFIG_BT_NIMBLE_ROLE_BROADCASTER=y
+# CONFIG_BT_NIMBLE_ROLE_OBSERVER is not set
+# default:
+CONFIG_BT_NIMBLE_GATT_SERVER=y
+# end of Roles and Profiles
+
+#
+# Security (SMP)
+#
+# default:
+CONFIG_BT_NIMBLE_SECURITY_ENABLE=y
+# CONFIG_BT_NIMBLE_SM_LEGACY is not set
+# default:
+CONFIG_BT_NIMBLE_SM_SC=y
+# default:
+# CONFIG_BT_NIMBLE_SM_SC_DEBUG_KEYS is not set
+# default:
+CONFIG_BT_NIMBLE_LL_CFG_FEAT_LE_ENCRYPTION=y
+# default:
+CONFIG_BT_NIMBLE_SM_LVL=0
+# default:
+CONFIG_BT_NIMBLE_SM_SC_ONLY=0
+# default:
+# CONFIG_BT_NIMBLE_SMP_ID_RESET is not set
+CONFIG_BT_NIMBLE_NVS_PERSIST=y
+# default:
+CONFIG_BT_NIMBLE_MAX_BONDS=3
+# default:
+# CONFIG_BT_NIMBLE_HANDLE_REPEAT_PAIRING_DELETION is not set
+# end of Security (SMP)
+
+#
+# GAP
+#
+# default:
+CONFIG_BT_NIMBLE_RPA_TIMEOUT=900
+# default:
+CONFIG_BT_NIMBLE_WHITELIST_SIZE=12
+# default:
+CONFIG_BT_NIMBLE_ENABLE_CONN_REATTEMPT=y
+# default:
+CONFIG_BT_NIMBLE_MAX_CONN_REATTEMPT=3
+# default:
+CONFIG_BT_NIMBLE_HS_PVCY=y
+# default:
+# CONFIG_BT_NIMBLE_HOST_ALLOW_CONNECT_WITH_SCAN is not set
+# default:
+# CONFIG_BT_NIMBLE_HOST_QUEUE_CONG_CHECK is not set
+CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
+# default:
+CONFIG_BT_NIMBLE_MAX_CCCDS=8
+# default:
+# CONFIG_BT_NIMBLE_CRYPTO_STACK_MBEDTLS is not set
+# default:
+CONFIG_BT_NIMBLE_HS_STOP_TIMEOUT_MS=2000
+# default:
+CONFIG_BT_NIMBLE_USE_ESP_TIMER=y
+# end of GAP
+
+#
+# GATT / ATT
+#
+# default:
+CONFIG_BT_NIMBLE_ATT_PREFERRED_MTU=256
+# default:
+CONFIG_BT_NIMBLE_ATT_MAX_PREP_ENTRIES=64
+# default:
+CONFIG_BT_NIMBLE_GATT_MAX_PROCS=4
+# default:
+# CONFIG_BT_NIMBLE_BLE_GATT_BLOB_TRANSFER is not set
+# default:
+# CONFIG_BT_NIMBLE_GATT_CACHING is not set
+# default:
+# CONFIG_BT_NIMBLE_INCL_SVC_DISCOVERY is not set
+# end of GATT / ATT
+
+#
+# L2CAP
+#
+# default:
+CONFIG_BT_NIMBLE_L2CAP_COC_MAX_NUM=0
+# end of L2CAP
+
+#
+# Memory Settings
+#
+# default:
+CONFIG_BT_NIMBLE_MSYS_1_BLOCK_COUNT=24
+# default:
+CONFIG_BT_NIMBLE_MSYS_1_BLOCK_SIZE=128
+# default:
+CONFIG_BT_NIMBLE_MSYS_2_BLOCK_COUNT=24
+# default:
+CONFIG_BT_NIMBLE_MSYS_2_BLOCK_SIZE=320
+# default:
+CONFIG_BT_NIMBLE_MSYS_BUF_FROM_HEAP=y
+# default:
+CONFIG_BT_NIMBLE_TRANSPORT_ACL_FROM_LL_COUNT=24
+# default:
+CONFIG_BT_NIMBLE_TRANSPORT_ACL_SIZE=255
+# default:
+CONFIG_BT_NIMBLE_TRANSPORT_EVT_SIZE=70
+# default:
+CONFIG_BT_NIMBLE_TRANSPORT_EVT_COUNT=30
+# default:
+CONFIG_BT_NIMBLE_TRANSPORT_EVT_DISCARD_COUNT=8
+# default:
+CONFIG_BT_NIMBLE_L2CAP_COC_SDU_BUFF_COUNT=1
+# end of Memory Settings
+
+#
+# BLE 5.x Features
+#
+# default:
+CONFIG_BT_NIMBLE_50_FEATURE_SUPPORT=y
+# default:
+CONFIG_BT_NIMBLE_LL_CFG_FEAT_LE_2M_PHY=y
+# default:
+CONFIG_BT_NIMBLE_LL_CFG_FEAT_LE_CODED_PHY=y
+# default:
+# CONFIG_BT_NIMBLE_EXT_ADV is not set
+# default:
+# CONFIG_BT_NIMBLE_EXT_SCAN is not set
+# default:
+# CONFIG_BT_NIMBLE_BLE_POWER_CONTROL is not set
+# default:
+# CONFIG_BT_NIMBLE_AOA_AOD is not set
+# default:
+# CONFIG_BT_NIMBLE_ISO is not set
+# end of BLE 5.x Features
+
+#
+# Services
+#
+# default:
+CONFIG_BT_NIMBLE_PROX_SERVICE=y
+# default:
+CONFIG_BT_NIMBLE_ANS_SERVICE=y
+# default:
+CONFIG_BT_NIMBLE_CTS_SERVICE=y
+# default:
+CONFIG_BT_NIMBLE_HTP_SERVICE=y
+# default:
+CONFIG_BT_NIMBLE_IPSS_SERVICE=y
+# default:
+CONFIG_BT_NIMBLE_TPS_SERVICE=y
+# default:
+CONFIG_BT_NIMBLE_IAS_SERVICE=y
+# default:
+CONFIG_BT_NIMBLE_LLS_SERVICE=y
+# default:
+CONFIG_BT_NIMBLE_SPS_SERVICE=y
+# default:
+CONFIG_BT_NIMBLE_HR_SERVICE=y
+# default:
+# CONFIG_BT_NIMBLE_HID_SERVICE is not set
+# default:
+CONFIG_BT_NIMBLE_BAS_SERVICE=y
+# default:
+# CONFIG_BT_NIMBLE_SVC_BAS_BATTERY_LEVEL_NOTIFY is not set
+# default:
+CONFIG_BT_NIMBLE_DIS_SERVICE=y
+# default:
+# CONFIG_BT_NIMBLE_SVC_DIS_MANUFACTURER_NAME is not set
+# default:
+# CONFIG_BT_NIMBLE_SVC_DIS_SERIAL_NUMBER is not set
+# default:
+# CONFIG_BT_NIMBLE_SVC_DIS_HARDWARE_REVISION is not set
+# default:
+# CONFIG_BT_NIMBLE_SVC_DIS_FIRMWARE_REVISION is not set
+# default:
+# CONFIG_BT_NIMBLE_SVC_DIS_SOFTWARE_REVISION is not set
+# default:
+# CONFIG_BT_NIMBLE_SVC_DIS_SYSTEM_ID is not set
+# default:
+# CONFIG_BT_NIMBLE_SVC_DIS_PNP_ID is not set
+# default:
+# CONFIG_BT_NIMBLE_SVC_DIS_INCLUDED is not set
+# default:
+CONFIG_BT_NIMBLE_GAP_SERVICE=y
+# default:
+CONFIG_BT_NIMBLE_SVC_GAP_DEVICE_NAME="nimble"
+# default:
+CONFIG_BT_NIMBLE_GAP_DEVICE_NAME_MAX_LEN=31
+# default:
+CONFIG_BT_NIMBLE_SVC_GAP_APPEARANCE=0
+# default:
+CONFIG_BT_NIMBLE_SVC_GAP_NAME_WRITE_PERM=0
+# default:
+CONFIG_BT_NIMBLE_SVC_GAP_NAME_WRITE_PERM_ENC=0
+# default:
+CONFIG_BT_NIMBLE_SVC_GAP_NAME_WRITE_PERM_AUTHEN=0
+# default:
+CONFIG_BT_NIMBLE_SVC_GAP_NAME_WRITE_PERM_AUTHOR=0
+# default:
+# CONFIG_BT_NIMBLE_SVC_GAP_GATT_SECURITY_LEVEL is not set
+# default:
+# CONFIG_BT_NIMBLE_SVC_GAP_RPA_ONLY is not set
+# default:
+CONFIG_BT_NIMBLE_SVC_GAP_CAR_CHAR_NOT_SUPP=y
+# default:
+# CONFIG_BT_NIMBLE_SVC_GAP_CAR_NOT_SUPP is not set
+# default:
+# CONFIG_BT_NIMBLE_SVC_GAP_CAR_SUPP is not set
+# default:
+CONFIG_BT_NIMBLE_SVC_GAP_CENT_ADDR_RESOLUTION=-1
+
+#
+# GAP Appearance write permissions
+#
+# default:
+# CONFIG_BT_NIMBLE_SVC_GAP_APPEAR_WRITE is not set
+# default:
+CONFIG_BT_NIMBLE_SVC_GAP_APPEAR_WRITE_PERM=0
+# default:
+CONFIG_BT_NIMBLE_SVC_GAP_APPEAR_WRITE_PERM_ENC=0
+# default:
+CONFIG_BT_NIMBLE_SVC_GAP_APPEAR_WRITE_PERM_ATHN=0
+# default:
+CONFIG_BT_NIMBLE_SVC_GAP_APPEAR_WRITE_PERM_ATHR=0
+# end of GAP Appearance write permissions
+
+#
+# GAP device name write permissions
+#
+# default:
+# CONFIG_BT_NIMBLE_SVC_GAP_NAME_WRITE is not set
+# end of GAP device name write permissions
+
+#
+# Peripheral Preferred Connection Parameters (PPCP) settings
+#
+# default:
+CONFIG_BT_NIMBLE_SVC_GAP_PPCP_MAX_CONN_INTERVAL=0
+# default:
+CONFIG_BT_NIMBLE_SVC_GAP_PPCP_MIN_CONN_INTERVAL=0
+# default:
+CONFIG_BT_NIMBLE_SVC_GAP_PPCP_SLAVE_LATENCY=0
+# default:
+CONFIG_BT_NIMBLE_SVC_GAP_PPCP_SUPERVISION_TMO=0
+# end of Peripheral Preferred Connection Parameters (PPCP) settings
+# end of Services
+
+#
+# Extra Features
+#
+# default:
+# CONFIG_BT_NIMBLE_DYNAMIC_SERVICE is not set
+# default:
+# CONFIG_BT_NIMBLE_BLUFI_ENABLE is not set
+# default:
+# CONFIG_BT_NIMBLE_ENC_ADV_DATA is not set
+# default:
+# CONFIG_BT_NIMBLE_ADV_UUID_CONCAT is not set
+# default:
+# CONFIG_BT_NIMBLE_GATTC_PROC_PREEMPTION_PROTECT is not set
+# default:
+# CONFIG_BT_NIMBLE_GATTC_AUTO_PAIR is not set
+# default:
+CONFIG_BT_NIMBLE_EATT_CHAN_NUM=0
+# default:
+# CONFIG_BT_NIMBLE_SUBRATE is not set
+# default:
+# CONFIG_BT_NIMBLE_STATIC_PASSKEY is not set
+# default:
+CONFIG_BT_NIMBLE_DTM_MODE_TEST=y
+# default:
+CONFIG_BT_NIMBLE_MEM_OPTIMIZATION=y
+# default:
+CONFIG_BT_NIMBLE_STATIC_TO_DYNAMIC=y
+# default:
+CONFIG_BT_NIMBLE_SM_SIGN_CNT=y
+# default:
+CONFIG_BT_NIMBLE_CPFD_CAFD=y
+# default:
+CONFIG_BT_NIMBLE_RECONFIG_MTU=y
+# default:
+# CONFIG_BT_NIMBLE_LOW_SPEED_MODE is not set
+# end of Extra Features
+
+#
+# NimBLE Mesh
+#
+# default:
+# CONFIG_BT_NIMBLE_MESH is not set
+# end of NimBLE Mesh
+
+#
+# Host-controller Transport
+#
+# default:
+CONFIG_UART_HW_FLOWCTRL_DISABLE=y
+# default:
+# CONFIG_UART_HW_FLOWCTRL_CTS_RTS is not set
+# default:
+CONFIG_BT_NIMBLE_HCI_UART_FLOW_CTRL=0
+# default:
+CONFIG_BT_NIMBLE_HCI_UART_RTS_PIN=19
+# default:
+CONFIG_BT_NIMBLE_HCI_UART_CTS_PIN=23
+# end of Host-controller Transport
+
+#
+# Debugging/Testing
+#
+# default:
+# CONFIG_BT_NIMBLE_MEM_DEBUG is not set
+# default:
+# CONFIG_BT_NIMBLE_LOG_LEVEL_NONE is not set
+# default:
+# CONFIG_BT_NIMBLE_LOG_LEVEL_ERROR is not set
+# default:
+# CONFIG_BT_NIMBLE_LOG_LEVEL_WARNING is not set
+# default:
+CONFIG_BT_NIMBLE_LOG_LEVEL_INFO=y
+# default:
+# CONFIG_BT_NIMBLE_LOG_LEVEL_DEBUG is not set
+# default:
+CONFIG_BT_NIMBLE_LOG_LEVEL=1
+# default:
+CONFIG_BT_NIMBLE_PRINT_ERR_NAME=y
+# default:
+# CONFIG_BT_NIMBLE_DEBUG is not set
+# default:
+# CONFIG_BT_NIMBLE_TEST_THROUGHPUT_TEST is not set
+# end of Debugging/Testing
+
+#
+# Vendor / Optimization
+#
+# default:
+# CONFIG_BT_NIMBLE_VS_SUPPORT is not set
+# default:
+# CONFIG_BT_NIMBLE_OPTIMIZE_MULTI_CONN is not set
+# default:
+# CONFIG_BT_NIMBLE_HIGH_DUTY_ADV_ITVL is not set
+# default:
+# CONFIG_BT_NIMBLE_ADV_SEND_CONSTANT_DID is not set
+# default:
+# CONFIG_BT_NIMBLE_SCAN_ALLOW_ENH_ADI_FILTER is not set
+# end of Vendor / Optimization
+
+#
+# Helper Utils
+#
+# default:
+CONFIG_BT_NIMBLE_CHK_HOST_STATUS=y
+# default:
+CONFIG_BT_NIMBLE_UTIL_API=y
+# default:
+CONFIG_BT_NIMBLE_EXTRA_ADV_FIELDS=y
+# end of Helper Utils
+# end of NimBLE Options
+
+#
+# Controller Options
+#
+# default:
+CONFIG_BTDM_CTRL_MODE_BLE_ONLY=y
+# default:
+# CONFIG_BTDM_CTRL_MODE_BR_EDR_ONLY is not set
+# default:
+# CONFIG_BTDM_CTRL_MODE_BTDM is not set
+# default:
+CONFIG_BT_CTRL_PINNED_TO_CORE_CHOICE_0=y
+# default:
+# CONFIG_BT_CTRL_PINNED_TO_CORE_CHOICE_1 is not set
+# default:
+CONFIG_BT_CTRL_PINNED_TO_CORE=0
+# default:
+CONFIG_BT_CTRL_TASK_STACK_SIZE=4096
+# default:
+# CONFIG_BT_CTRL_SLEEP_ENABLE is not set
+# default:
+CONFIG_BT_DUAL_MODE_ARCH=y
+# default:
+CONFIG_BT_CTRL_BLE_ENABLE=y
+
+#
+# Bluetooth controller HCI
+#
+# default:
+CONFIG_BT_CTRL_HCI_CMD_NUM=5
+# default:
+CONFIG_BT_CTRL_HCI_INTERFACE_USE_RAM=y
+# default:
+# CONFIG_BT_CTRL_HCI_INTERFACE_USE_UART is not set
+# end of Bluetooth controller HCI
+
+#
+# BLE Controller Options
+#
+# default:
+# CONFIG_BT_LE_ISO_SUPPORT is not set
+
+#
+# Controller debug features
+#
+# default:
+# CONFIG_BT_LE_ERROR_SIM_ENABLED is not set
+# default:
+# CONFIG_BT_LE_ASSERT_WHEN_ABNORMAL_DISCONN_ENABLED is not set
+# default:
+# CONFIG_BT_LE_DEBUG_REMAIN_SCENE_ENABLED is not set
+# default:
+# CONFIG_BT_LE_PTR_CHECK_ENABLED is not set
+# default:
+# CONFIG_BT_LE_MEM_CHECK_ENABLED is not set
+# end of Controller debug features
+
+# default:
+CONFIG_BT_LE_LL_RESOLV_LIST_SIZE=4
+# default:
+CONFIG_BT_LE_LL_DUP_SCAN_LIST_COUNT=20
+# default:
+CONFIG_BT_LE_LL_SCA=60
+# default:
+# CONFIG_BT_LE_COEX_PHY_CODED_TX_RX_TLIM_EN is not set
+# default:
+CONFIG_BT_LE_COEX_PHY_CODED_TX_RX_TLIM_DIS=y
+# default:
+CONFIG_BT_LE_COEX_PHY_CODED_TX_RX_TLIM_EFF=0
+# default:
+CONFIG_BT_CTRL_BLE_ADV_REPORT_FLOW_CTRL_SUPP=y
+# default:
+CONFIG_BT_CTRL_BLE_ADV_REPORT_FLOW_CTRL_NUM=100
+# default:
+CONFIG_BT_CTRL_BLE_ADV_REPORT_DISCARD_THRSHOLD=20
+# default:
+CONFIG_BT_LE_SCAN_DUPL=y
+# default:
+CONFIG_BT_LE_SCAN_DUPL_TYPE_DEVICE=y
+# default:
+# CONFIG_BT_LE_SCAN_DUPL_TYPE_DATA is not set
+# default:
+# CONFIG_BT_LE_SCAN_DUPL_TYPE_DATA_DEVICE is not set
+# default:
+CONFIG_BT_LE_SCAN_DUPL_TYPE=0
+# default:
+CONFIG_BT_LE_SCAN_DUPL_CACHE_SIZE=100
+# default:
+CONFIG_BT_LE_SCAN_DUPL_CACHE_REFRESH_PERIOD=0
+# default:
+CONFIG_BT_LE_MSYS_INIT_IN_CONTROLLER=y
+# default:
+# CONFIG_BT_LE_TX_CCA_ENABLED is not set
+# default:
+# CONFIG_BT_LE_DFT_TX_POWER_LEVEL_N15 is not set
+# default:
+# CONFIG_BT_LE_DFT_TX_POWER_LEVEL_N12 is not set
+# default:
+# CONFIG_BT_LE_DFT_TX_POWER_LEVEL_N9 is not set
+# default:
+# CONFIG_BT_LE_DFT_TX_POWER_LEVEL_N6 is not set
+# default:
+# CONFIG_BT_LE_DFT_TX_POWER_LEVEL_N3 is not set
+# default:
+# CONFIG_BT_LE_DFT_TX_POWER_LEVEL_N0 is not set
+# default:
+# CONFIG_BT_LE_DFT_TX_POWER_LEVEL_P3 is not set
+# default:
+# CONFIG_BT_LE_DFT_TX_POWER_LEVEL_P6 is not set
+# default:
+CONFIG_BT_LE_DFT_TX_POWER_LEVEL_P9=y
+# default:
+# CONFIG_BT_LE_DFT_TX_POWER_LEVEL_P12 is not set
+# default:
+# CONFIG_BT_LE_DFT_TX_POWER_LEVEL_P15 is not set
+# default:
+# CONFIG_BT_LE_DFT_TX_POWER_LEVEL_P18 is not set
+# default:
+# CONFIG_BT_LE_DFT_TX_POWER_LEVEL_P20 is not set
+# default:
+CONFIG_BT_LE_DFT_TX_POWER_LEVEL_DBM_EFF=9
+# default:
+# CONFIG_BT_LE_DTM_ENABLED is not set
+# end of BLE Controller Options
+
+# default:
+CONFIG_BT_CTRL_MULTI_LINK_ENABLED=y
+# end of Controller Options
+
+# default:
+# CONFIG_BT_HCI_LOG_DEBUG_EN is not set
+
+#
+# BLE ISO Options
+#
+# default:
+# CONFIG_BT_ISO_PERIPHERAL is not set
+# default:
+# CONFIG_BT_ISO_CENTRAL is not set
+# default:
+# CONFIG_BT_ISO_BROADCASTER is not set
+# default:
+# CONFIG_BT_ISO_SYNC_RECEIVER is not set
+# end of BLE ISO Options
+
+#
+# BLE Audio Options
+#
+
+#
+# AICS Options
+#
+# default:
+CONFIG_BT_AICS_MAX_INSTANCE_COUNT=0
+# default:
+CONFIG_BT_AICS_CLIENT_MAX_INSTANCE_COUNT=0
+# end of AICS Options
+
+#
+# ASCS Options
+#
+# default:
+# CONFIG_BT_ASCS is not set
+# end of ASCS Options
+
+#
+# BAP Options
+#
+# default:
+# CONFIG_BT_BAP_UNICAST_SERVER is not set
+# default:
+# CONFIG_BT_BAP_UNICAST_CLIENT is not set
+# default:
+CONFIG_BT_AUDIO_CODEC_CFG_MAX_DATA_SIZE=19
+# default:
+CONFIG_BT_AUDIO_CODEC_CFG_MAX_METADATA_SIZE=20
+# default:
+CONFIG_BT_BAP_BASS_MAX_SUBGROUPS=1
+# default:
+CONFIG_BT_AUDIO_CODEC_CAP_MAX_DATA_SIZE=19
+# default:
+CONFIG_BT_AUDIO_CODEC_CAP_MAX_METADATA_SIZE=4
+# default:
+# CONFIG_BT_BAP_BROADCAST_SOURCE is not set
+# default:
+# CONFIG_BT_BAP_SCAN_DELEGATOR is not set
+# default:
+# CONFIG_BT_BAP_BROADCAST_ASSISTANT is not set
+# default:
+# CONFIG_BT_BAP_DEBUG_STREAM_DATA is not set
+# default:
+CONFIG_BT_BAP_DEBUG_STREAM_SEQ_NUM=y
+# end of BAP Options
+
+#
+# CAP Options
+#
+# end of CAP Options
+
+#
+# TBS Options
+#
+# default:
+# CONFIG_BT_TBS is not set
+# default:
+# CONFIG_BT_TBS_CLIENT_GTBS is not set
+# default:
+# CONFIG_BT_TBS_CLIENT_TBS is not set
+# end of TBS Options
+
+#
+# CCP Options
+#
+# end of CCP Options
+
+#
+# CSIP Options
+#
+# default:
+# CONFIG_BT_CSIP_SET_MEMBER is not set
+# default:
+# CONFIG_BT_CSIP_SET_COORDINATOR is not set
+# end of CSIP Options
+
+#
+# GMAP Options
+#
+# end of GMAP Options
+
+#
+# MCS Options
+#
+# default:
+# CONFIG_BT_MCC is not set
+# end of MCS Options
+
+#
+# MCTL Options
+#
+# default:
+# CONFIG_BT_MCTL is not set
+# end of MCTL Options
+
+#
+# MICP Options
+#
+# default:
+# CONFIG_BT_MICP_MIC_DEV is not set
+# default:
+# CONFIG_BT_MICP_MIC_CTLR is not set
+# end of MICP Options
+
+#
+# MPL Options
+#
+# default:
+# CONFIG_BT_MPL is not set
+# end of MPL Options
+
+#
+# PACS Options
+#
+# default:
+# CONFIG_BT_PAC_SNK is not set
+# default:
+# CONFIG_BT_PAC_SRC is not set
+# end of PACS Options
+
+#
+# VOCS Options
+#
+# default:
+CONFIG_BT_VOCS_MAX_INSTANCE_COUNT=0
+# default:
+CONFIG_BT_VOCS_CLIENT_MAX_INSTANCE_COUNT=0
+# end of VOCS Options
+
+#
+# VCP Options
+#
+# default:
+# CONFIG_BT_VCP_VOL_REND is not set
+# default:
+# CONFIG_BT_VCP_VOL_CTLR is not set
+# end of VCP Options
+
+#
+# TMAP Options
+#
+# end of TMAP Options
+
+#
+# HAS Options
+#
+# default:
+# CONFIG_BT_HAS_CLIENT is not set
+# end of HAS Options
+
+#
+# PBP Options
+#
+# default:
+# CONFIG_BT_PBP is not set
+# end of PBP Options
+
+#
+# OTS Options
+#
+# default:
+# CONFIG_BT_OTS is not set
+# default:
+# CONFIG_BT_OTS_CLIENT is not set
+# end of OTS Options
+
+# default:
+# CONFIG_BT_AUDIO_NO_LOG is not set
+
+#
+# BLE Audio Lib Debug Log Level
+#
+# default:
+# CONFIG_BT_AUDIO_LOG_LEVEL_NONE is not set
+# default:
+# CONFIG_BT_AUDIO_LOG_LEVEL_ERROR is not set
+# default:
+CONFIG_BT_AUDIO_LOG_LEVEL_WARNING=y
+# default:
+# CONFIG_BT_AUDIO_LOG_LEVEL_INFO is not set
+# default:
+# CONFIG_BT_AUDIO_LOG_LEVEL_DEBUG is not set
+# default:
+# CONFIG_BT_AUDIO_LOG_LEVEL_VERBOSE is not set
+# default:
+CONFIG_BT_AUDIO_LOG_LEVEL=2
+# end of BLE Audio Lib Debug Log Level
+# end of BLE Audio Options
 # end of Bluetooth
 
-#
-# Console Library
-#
 # default:
-# CONFIG_CONSOLE_SORTED_HELP is not set
-# end of Console Library
-
-#
-# Legacy Driver Configurations
-#
-
-#
-# Legacy TWAI Driver Configurations
-#
-# default:
-# CONFIG_TWAI_ISR_IN_IRAM_LEGACY is not set
-# default:
-# CONFIG_TWAI_SUPPRESS_DEPRECATE_WARN is not set
-# default:
-# CONFIG_TWAI_SKIP_LEGACY_CONFLICT_CHECK is not set
-# end of Legacy TWAI Driver Configurations
-
-#
-# Legacy I2C Driver Configurations
-#
-# default:
-# CONFIG_I2C_SUPPRESS_DEPRECATE_WARN is not set
-# default:
-# CONFIG_I2C_SKIP_LEGACY_CONFLICT_CHECK is not set
-# end of Legacy I2C Driver Configurations
-
-#
-# Legacy Touch Sensor Driver Configurations
-#
-# default:
-# CONFIG_TOUCH_SUPPRESS_DEPRECATE_WARN is not set
-# default:
-# CONFIG_TOUCH_SKIP_LEGACY_CONFLICT_CHECK is not set
-# end of Legacy Touch Sensor Driver Configurations
-# end of Legacy Driver Configurations
+# CONFIG_BLE_MESH is not set
 
 #
 # eFuse Bit Manager
@@ -1653,22 +2358,9 @@ CONFIG_ESP_COEX_SW_COEXIST_ENABLE=y
 #
 # default:
 CONFIG_ESP_ERR_TO_NAME_LOOKUP=y
+# default:
+CONFIG_ESP_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y
 # end of Common ESP-related
-
-#
-# ESP-Driver:Analog Comparator Configurations
-#
-# default:
-CONFIG_ANA_CMPR_ISR_HANDLER_IN_IRAM=y
-# default:
-# CONFIG_ANA_CMPR_CTRL_FUNC_IN_IRAM is not set
-# default:
-# CONFIG_ANA_CMPR_ISR_CACHE_SAFE is not set
-# default:
-CONFIG_ANA_CMPR_OBJ_CACHE_SAFE=y
-# default:
-# CONFIG_ANA_CMPR_ENABLE_DEBUG_LOG is not set
-# end of ESP-Driver:Analog Comparator Configurations
 
 #
 # ESP-Driver:BitScrambler Configurations
@@ -1676,20 +2368,6 @@ CONFIG_ANA_CMPR_OBJ_CACHE_SAFE=y
 # default:
 # CONFIG_BITSCRAMBLER_CTRL_FUNC_IN_IRAM is not set
 # end of ESP-Driver:BitScrambler Configurations
-
-#
-# ESP-Driver:Camera Controller Configurations
-#
-# default:
-# CONFIG_CAM_CTLR_DVP_CAM_ISR_CACHE_SAFE is not set
-# end of ESP-Driver:Camera Controller Configurations
-
-#
-# ESP-Driver:Cordic Configurations
-#
-# default:
-# CONFIG_CORDIC_ONESHOT_CTRL_FUNC_IN_IRAM is not set
-# end of ESP-Driver:Cordic Configurations
 
 #
 # GDMA Configurations
@@ -1721,21 +2399,6 @@ CONFIG_GDMA_OBJ_DRAM_SAFE=y
 # end of ESP-Driver:GPIO Configurations
 
 #
-# ESP-Driver:GPTimer Configurations
-#
-# default:
-CONFIG_GPTIMER_ISR_HANDLER_IN_IRAM=y
-# default:
-# CONFIG_GPTIMER_CTRL_FUNC_IN_IRAM is not set
-# default:
-# CONFIG_GPTIMER_ISR_CACHE_SAFE is not set
-# default:
-CONFIG_GPTIMER_OBJ_CACHE_SAFE=y
-# default:
-# CONFIG_GPTIMER_ENABLE_DEBUG_LOG is not set
-# end of ESP-Driver:GPTimer Configurations
-
-#
 # ESP-Driver:I2C Configurations
 #
 # default:
@@ -1758,46 +2421,6 @@ CONFIG_I2C_MASTER_ISR_HANDLER_IN_IRAM=y
 # end of ESP-Driver:I2S Configurations
 
 #
-# ESP-Driver:I3C Master Configurations
-#
-# default:
-# CONFIG_I3C_MASTER_ISR_CACHE_SAFE is not set
-# default:
-# CONFIG_I3C_MASTER_ENABLE_DEBUG_LOG is not set
-# default:
-# CONFIG_I3C_MASTER_ISR_HANDLER_IN_IRAM is not set
-# end of ESP-Driver:I3C Master Configurations
-
-#
-# ESP-Driver:JPEG-Codec Configurations
-#
-# default:
-# CONFIG_JPEG_ENABLE_DEBUG_LOG is not set
-# end of ESP-Driver:JPEG-Codec Configurations
-
-#
-# ESP-Driver:LEDC Configurations
-#
-# default:
-# CONFIG_LEDC_CTRL_FUNC_IN_IRAM is not set
-# end of ESP-Driver:LEDC Configurations
-
-#
-# ESP-Driver:MCPWM Configurations
-#
-# default:
-CONFIG_MCPWM_ISR_HANDLER_IN_IRAM=y
-# default:
-# CONFIG_MCPWM_ISR_CACHE_SAFE is not set
-# default:
-# CONFIG_MCPWM_CTRL_FUNC_IN_IRAM is not set
-# default:
-CONFIG_MCPWM_OBJ_CACHE_SAFE=y
-# default:
-# CONFIG_MCPWM_ENABLE_DEBUG_LOG is not set
-# end of ESP-Driver:MCPWM Configurations
-
-#
 # ESP-Driver:Parallel IO Configurations
 #
 # default:
@@ -1817,49 +2440,6 @@ CONFIG_PARLIO_OBJ_CACHE_SAFE=y
 # end of ESP-Driver:Parallel IO Configurations
 
 #
-# ESP-Driver:PCNT Configurations
-#
-# default:
-# CONFIG_PCNT_CTRL_FUNC_IN_IRAM is not set
-# default:
-# CONFIG_PCNT_ISR_IRAM_SAFE is not set
-# default:
-# CONFIG_PCNT_ENABLE_DEBUG_LOG is not set
-# end of ESP-Driver:PCNT Configurations
-
-#
-# ESP-Driver:RMT Configurations
-#
-# default:
-CONFIG_RMT_ENCODER_FUNC_IN_IRAM=y
-# default:
-CONFIG_RMT_TX_ISR_HANDLER_IN_IRAM=y
-# default:
-CONFIG_RMT_RX_ISR_HANDLER_IN_IRAM=y
-# default:
-# CONFIG_RMT_RECV_FUNC_IN_IRAM is not set
-# default:
-# CONFIG_RMT_TX_ISR_CACHE_SAFE is not set
-# default:
-# CONFIG_RMT_RX_ISR_CACHE_SAFE is not set
-# default:
-CONFIG_RMT_OBJ_CACHE_SAFE=y
-# default:
-# CONFIG_RMT_ENABLE_DEBUG_LOG is not set
-# default:
-# CONFIG_RMT_ISR_IRAM_SAFE is not set
-# end of ESP-Driver:RMT Configurations
-
-#
-# ESP-Driver:Sigma Delta Modulator Configurations
-#
-# default:
-# CONFIG_SDM_CTRL_FUNC_IN_IRAM is not set
-# default:
-# CONFIG_SDM_ENABLE_DEBUG_LOG is not set
-# end of ESP-Driver:Sigma Delta Modulator Configurations
-
-#
 # ESP-Driver:SD Host SDMMC Controller Configurations
 #
 # default:
@@ -1876,41 +2456,6 @@ CONFIG_SPI_MASTER_ISR_IN_IRAM=y
 # default:
 CONFIG_SPI_SLAVE_ISR_IN_IRAM=y
 # end of ESP-Driver:SPI Configurations
-
-#
-# ESP-Driver:Touch Sensor Configurations
-#
-# default:
-# CONFIG_TOUCH_CTRL_FUNC_IN_IRAM is not set
-# default:
-# CONFIG_TOUCH_ISR_IRAM_SAFE is not set
-# default:
-# CONFIG_TOUCH_ENABLE_DEBUG_LOG is not set
-# default:
-# CONFIG_TOUCH_SKIP_FSM_CHECK is not set
-# end of ESP-Driver:Touch Sensor Configurations
-
-#
-# ESP-Driver:Temperature Sensor Configurations
-#
-# default:
-# CONFIG_TEMP_SENSOR_ENABLE_DEBUG_LOG is not set
-# default:
-# CONFIG_TEMP_SENSOR_ISR_IRAM_SAFE is not set
-# end of ESP-Driver:Temperature Sensor Configurations
-
-#
-# ESP-Driver:TWAI Configurations
-#
-# default:
-# CONFIG_TWAI_ISR_IN_IRAM is not set
-# default:
-# CONFIG_TWAI_IO_FUNC_IN_IRAM is not set
-# default:
-# CONFIG_TWAI_ISR_CACHE_SAFE is not set
-# default:
-# CONFIG_TWAI_ENABLE_DEBUG_LOG is not set
-# end of ESP-Driver:TWAI Configurations
 
 #
 # ESP-Driver:UART Configurations
@@ -1936,60 +2481,6 @@ CONFIG_SPI_SLAVE_ISR_IN_IRAM=y
 # default:
 CONFIG_USJ_ENABLE_USB_SERIAL_JTAG=y
 # end of ESP-Driver:USB Serial/JTAG Configuration
-
-#
-# Ethernet
-#
-# default:
-CONFIG_ETH_ENABLED=y
-# default:
-CONFIG_ETH_USE_ESP32_EMAC=y
-# default:
-CONFIG_ETH_DMA_BUFFER_SIZE=512
-# default:
-CONFIG_ETH_DMA_RX_BUFFER_NUM=20
-# default:
-CONFIG_ETH_DMA_TX_BUFFER_NUM=10
-# default:
-# CONFIG_ETH_SOFT_FLOW_CONTROL is not set
-# default:
-# CONFIG_ETH_IRAM_OPTIMIZATION is not set
-
-#
-# Ethernet Time
-#
-# default:
-CONFIG_ETH_CLOCK_ADJTIME_PERIOD_MS=1000
-# default:
-CONFIG_ETH_CLOCK_ADJTIME_SLEWLIMIT_PPB=500000
-# end of Ethernet Time
-
-#
-# Ethernet Clock
-#
-# default:
-CONFIG_ETH_EMAC_PHY_REF_CLK_SRC_AUTO=y
-# default:
-# CONFIG_ETH_EMAC_PHY_REF_CLK_SRC_MPLL is not set
-# default:
-# CONFIG_ETH_EMAC_PHY_REF_CLK_SRC_CPLL is not set
-# default:
-CONFIG_ETH_EMAC_RGMII_TX_CLK_SRC_AUTO=y
-# default:
-# CONFIG_ETH_EMAC_RGMII_TX_CLK_SRC_MPLL is not set
-# default:
-# CONFIG_ETH_EMAC_RGMII_TX_CLK_SRC_CPLL is not set
-# default:
-# CONFIG_ETH_EMAC_RGMII_TX_CLK_SRC_APLL is not set
-# end of Ethernet Clock
-
-# default:
-CONFIG_ETH_USE_SPI_ETHERNET=y
-# default:
-# CONFIG_ETH_USE_OPENETH is not set
-# default:
-# CONFIG_ETH_TRANSMIT_MUTEX is not set
-# end of Ethernet
 
 #
 # Event Loop Library
@@ -2018,15 +2509,6 @@ CONFIG_ESP_GDBSTUB_SUPPORT_TASKS=y
 # default:
 CONFIG_ESP_GDBSTUB_MAX_TASKS=32
 # end of GDB Stub
-
-#
-# ESP HID
-#
-# default:
-CONFIG_ESPHID_TASK_SIZE_BT=2048
-# default:
-CONFIG_ESPHID_TASK_SIZE_BLE=4096
-# end of ESP HID
 
 #
 # ESP HTTP client
@@ -2073,30 +2555,6 @@ CONFIG_HTTPD_SERVER_EVENT_POST_TIMEOUT=2000
 # end of HTTP Server
 
 #
-# ESP HTTPS OTA
-#
-# default:
-# CONFIG_ESP_HTTPS_OTA_DECRYPT_CB is not set
-# default:
-# CONFIG_ESP_HTTPS_OTA_ALLOW_HTTP is not set
-# default:
-CONFIG_ESP_HTTPS_OTA_EVENT_POST_TIMEOUT=2000
-# default:
-# CONFIG_ESP_HTTPS_OTA_ENABLE_PARTIAL_DOWNLOAD is not set
-# default:
-CONFIG_ESP_HTTPS_OTA_VERIFY_SPI_MODE=y
-# end of ESP HTTPS OTA
-
-#
-# ESP HTTPS server
-#
-# default:
-# CONFIG_ESP_HTTPS_SERVER_ENABLE is not set
-# default:
-# CONFIG_ESP_HTTPS_SERVER_CERT_SELECT_HOOK is not set
-# end of ESP HTTPS server
-
-#
 # Hardware Settings
 #
 # default:
@@ -2135,21 +2593,17 @@ CONFIG_ESP_EFUSE_BLOCK_REV_MAX_FULL=99
 # default:
 CONFIG_ESP_MAC_ADDR_UNIVERSE_WIFI_STA=y
 # default:
-CONFIG_ESP_MAC_ADDR_UNIVERSE_WIFI_AP=y
-# default:
 CONFIG_ESP_MAC_ADDR_UNIVERSE_BT=y
 # default:
-CONFIG_ESP_MAC_ADDR_UNIVERSE_ETH=y
+CONFIG_ESP_MAC_UNIVERSAL_MAC_ADDRESSES_TWO=y
 # default:
-CONFIG_ESP_MAC_UNIVERSAL_MAC_ADDRESSES_FOUR=y
+CONFIG_ESP_MAC_UNIVERSAL_MAC_ADDRESSES=2
 # default:
-CONFIG_ESP_MAC_UNIVERSAL_MAC_ADDRESSES=4
+CONFIG_ESP32S31_UNIVERSAL_MAC_ADDRESSES_TWO=y
 # default:
-# CONFIG_ESP32S31_UNIVERSAL_MAC_ADDRESSES_TWO is not set
+# CONFIG_ESP32S31_UNIVERSAL_MAC_ADDRESSES_FOUR is not set
 # default:
-CONFIG_ESP32S31_UNIVERSAL_MAC_ADDRESSES_FOUR=y
-# default:
-CONFIG_ESP32S31_UNIVERSAL_MAC_ADDRESSES=4
+CONFIG_ESP32S31_UNIVERSAL_MAC_ADDRESSES=2
 # default:
 # CONFIG_ESP_MAC_USE_CUSTOM_MAC_AS_BASE_MAC is not set
 # end of MAC Config
@@ -2433,15 +2887,10 @@ CONFIG_SPIRAM=y
 #
 # PSRAM config
 #
-# default:
 CONFIG_SPIRAM_MODE_OCT=y
-# default:
 # CONFIG_SPIRAM_SPEED_250M is not set
-# default:
 CONFIG_SPIRAM_SPEED_200M=y
-# default:
 # CONFIG_SPIRAM_SPEED_100M is not set
-# default:
 # CONFIG_SPIRAM_SPEED_40M is not set
 # default:
 CONFIG_SPIRAM_SPEED=200
@@ -2456,19 +2905,19 @@ CONFIG_SPIRAM_BOOT_INIT=y
 # default:
 CONFIG_SPIRAM_PRE_CONFIGURE_MEMORY_PROTECTION=y
 # default:
-# CONFIG_SPIRAM_IGNORE_NOTFOUND is not set
 # CONFIG_SPIRAM_USE_MEMMAP is not set
+# default:
 # CONFIG_SPIRAM_USE_CAPS_ALLOC is not set
+# default:
 CONFIG_SPIRAM_USE_MALLOC=y
 # default:
 CONFIG_SPIRAM_MEMTEST=y
-CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=16384
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=0
 # default:
 # CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP is not set
 # default:
 CONFIG_SPIRAM_MALLOC_RESERVE_INTERNAL=32768
-# default:
-# CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY is not set
+CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y
 # default:
 # CONFIG_SPIRAM_ALLOW_NOINIT_SEG_EXTERNAL_MEMORY is not set
 # default:
@@ -2665,23 +3114,6 @@ CONFIG_ESP_TIMER_ISR_AFFINITY_CPU0=y
 # default:
 CONFIG_ESP_TIMER_IMPL_SYSTIMER=y
 # end of ESP Timer (High Resolution Timer)
-
-#
-# ESP Trace Configuration
-#
-# default:
-# CONFIG_ESP_TRACE_LIB_EXTERNAL is not set
-# default:
-CONFIG_ESP_TRACE_LIB_NONE=y
-# default:
-CONFIG_ESP_TRACE_LIB_NAME="none"
-# default:
-# CONFIG_ESP_TRACE_TRANSPORT_APPTRACE is not set
-# default:
-CONFIG_ESP_TRACE_TRANSPORT_NONE=y
-# default:
-CONFIG_ESP_TRACE_TRANSPORT_NAME="none"
-# end of ESP Trace Configuration
 
 #
 # Wi-Fi
@@ -2910,11 +3342,11 @@ CONFIG_WIFI_RMT_SOFTAP_BEACON_MAX_LEN=752
 # default:
 CONFIG_WIFI_RMT_MGMT_SBUF_NUM=32
 # default:
-CONFIG_WIFI_RMT_IRAM_OPT=y
+# CONFIG_WIFI_RMT_IRAM_OPT is not set
 # default:
 # CONFIG_WIFI_RMT_EXTRA_IRAM_OPT is not set
 # default:
-CONFIG_WIFI_RMT_RX_IRAM_OPT=y
+# CONFIG_WIFI_RMT_RX_IRAM_OPT is not set
 # default:
 CONFIG_WIFI_RMT_ENABLE_WPA3_SAE=y
 # default:
@@ -3004,17 +3436,6 @@ CONFIG_ESP_WIFI_REMOTE_LIBRARY_HOSTED=y
 # default:
 CONFIG_ESP_WIFI_REMOTE_EAP_ENABLED=y
 # end of Wi-Fi Remote
-
-#
-# Core dump
-#
-# default:
-# CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH is not set
-# default:
-# CONFIG_ESP_COREDUMP_ENABLE_TO_UART is not set
-# default:
-CONFIG_ESP_COREDUMP_ENABLE_TO_NONE=y
-# end of Core dump
 
 #
 # FAT Filesystem support
@@ -3279,37 +3700,6 @@ CONFIG_HEAP_TLSF_USE_ROM_IMPL=y
 # end of Heap memory debugging
 
 #
-# IEEE 802.15.4
-#
-# default:
-CONFIG_IEEE802154_ENABLED=y
-# default:
-CONFIG_IEEE802154_RX_BUFFER_SIZE=20
-# default:
-# CONFIG_IEEE802154_CCA_CARRIER is not set
-# default:
-CONFIG_IEEE802154_CCA_ED=y
-# default:
-# CONFIG_IEEE802154_CCA_CARRIER_OR_ED is not set
-# default:
-# CONFIG_IEEE802154_CCA_CARRIER_AND_ED is not set
-# default:
-CONFIG_IEEE802154_CCA_MODE=1
-# default:
-CONFIG_IEEE802154_CCA_THRESHOLD=-75
-# default:
-CONFIG_IEEE802154_PENDING_TABLE_SIZE=20
-# default:
-# CONFIG_IEEE802154_MULTI_PAN_ENABLE is not set
-# default:
-CONFIG_IEEE802154_INTERFACE_NUM=1
-# default:
-CONFIG_IEEE802154_TIMING_OPTIMIZATION=y
-# default:
-# CONFIG_IEEE802154_DEBUG is not set
-# end of IEEE 802.15.4
-
-#
 # Log
 #
 # default:
@@ -3322,17 +3712,11 @@ CONFIG_LOG_VERSION=1
 #
 # Log Level
 #
-# default:
 # CONFIG_LOG_DEFAULT_LEVEL_NONE is not set
-# default:
 # CONFIG_LOG_DEFAULT_LEVEL_ERROR is not set
-# default:
 # CONFIG_LOG_DEFAULT_LEVEL_WARN is not set
-# default:
 CONFIG_LOG_DEFAULT_LEVEL_INFO=y
-# default:
 # CONFIG_LOG_DEFAULT_LEVEL_DEBUG is not set
-# default:
 # CONFIG_LOG_DEFAULT_LEVEL_VERBOSE is not set
 # default:
 CONFIG_LOG_DEFAULT_LEVEL=3
@@ -3756,13 +4140,9 @@ CONFIG_MBEDTLS_HAVE_TIME=y
 # CONFIG_MBEDTLS_PLATFORM_TIME_ALT is not set
 # default:
 # CONFIG_MBEDTLS_HAVE_TIME_DATE is not set
-# default:
-CONFIG_MBEDTLS_INTERNAL_MEM_ALLOC=y
-# default:
-# CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC is not set
-# default:
+# CONFIG_MBEDTLS_INTERNAL_MEM_ALLOC is not set
+CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
 # CONFIG_MBEDTLS_DEFAULT_MEM_ALLOC is not set
-# default:
 # CONFIG_MBEDTLS_CUSTOM_MEM_ALLOC is not set
 # default:
 CONFIG_MBEDTLS_ASYMMETRIC_CONTENT_LEN=y
@@ -4118,36 +4498,6 @@ CONFIG_MBEDTLS_PKCS1_V21=y
 # end of NVS
 
 #
-# OpenThread
-#
-# default:
-# CONFIG_OPENTHREAD_ENABLED is not set
-
-#
-# OpenThread Spinel
-#
-# default:
-# CONFIG_OPENTHREAD_SPINEL_ONLY is not set
-# end of OpenThread Spinel
-
-# default:
-# CONFIG_OPENTHREAD_DEBUG is not set
-# end of OpenThread
-
-#
-# Protocomm
-#
-# default:
-# CONFIG_ESP_PROTOCOMM_SUPPORT_SECURITY_VERSION_0 is not set
-# default:
-# CONFIG_ESP_PROTOCOMM_SUPPORT_SECURITY_VERSION_1 is not set
-# default:
-CONFIG_ESP_PROTOCOMM_SUPPORT_SECURITY_VERSION_2=y
-# default:
-CONFIG_ESP_PROTOCOMM_SUPPORT_SECURITY_PATCH_VERSION=y
-# end of Protocomm
-
-#
 # PThreads
 #
 # default:
@@ -4179,11 +4529,11 @@ CONFIG_SD_ENABLE_SDIO_SUPPORT=y
 # MMU Config
 #
 # default:
-CONFIG_MMU_PAGE_SIZE_32KB=y
+CONFIG_MMU_PAGE_SIZE_64KB=y
 # default:
-CONFIG_MMU_PAGE_MODE="32KB"
+CONFIG_MMU_PAGE_MODE="64KB"
 # default:
-CONFIG_MMU_PAGE_SIZE=0x8000
+CONFIG_MMU_PAGE_SIZE=0x10000
 # end of MMU Config
 
 #
@@ -4277,62 +4627,6 @@ CONFIG_SPI_FLASH_ENABLE_ENCRYPTED_READ_WRITE=y
 # end of SPI Flash driver
 
 #
-# SPIFFS Configuration
-#
-# default:
-CONFIG_SPIFFS_MAX_PARTITIONS=3
-
-#
-# SPIFFS Cache Configuration
-#
-# default:
-CONFIG_SPIFFS_CACHE=y
-# default:
-CONFIG_SPIFFS_CACHE_WR=y
-# default:
-# CONFIG_SPIFFS_CACHE_STATS is not set
-# end of SPIFFS Cache Configuration
-
-# default:
-CONFIG_SPIFFS_PAGE_CHECK=y
-# default:
-CONFIG_SPIFFS_GC_MAX_RUNS=10
-# default:
-# CONFIG_SPIFFS_GC_STATS is not set
-# default:
-CONFIG_SPIFFS_PAGE_SIZE=256
-# default:
-CONFIG_SPIFFS_OBJ_NAME_LEN=32
-# default:
-# CONFIG_SPIFFS_FOLLOW_SYMLINKS is not set
-# default:
-CONFIG_SPIFFS_USE_MAGIC=y
-# default:
-CONFIG_SPIFFS_USE_MAGIC_LENGTH=y
-# default:
-CONFIG_SPIFFS_META_LENGTH=4
-# default:
-CONFIG_SPIFFS_USE_MTIME=y
-
-#
-# Debug Configuration
-#
-# default:
-# CONFIG_SPIFFS_DBG is not set
-# default:
-# CONFIG_SPIFFS_API_DBG is not set
-# default:
-# CONFIG_SPIFFS_GC_DBG is not set
-# default:
-# CONFIG_SPIFFS_CACHE_DBG is not set
-# default:
-# CONFIG_SPIFFS_CHECK_DBG is not set
-# default:
-# CONFIG_SPIFFS_TEST_VISUALISATION is not set
-# end of Debug Configuration
-# end of SPIFFS Configuration
-
-#
 # TCP Transport
 #
 
@@ -4347,37 +4641,6 @@ CONFIG_WS_BUFFER_SIZE=1024
 # CONFIG_WS_DYNAMIC_BUFFER is not set
 # end of Websocket
 # end of TCP Transport
-
-#
-# Ultra Low Power (ULP) Co-processor
-#
-# default:
-# CONFIG_ULP_COPROC_ENABLED is not set
-
-#
-# ULP Debugging Options
-#
-# end of ULP Debugging Options
-# end of Ultra Low Power (ULP) Co-processor
-
-#
-# Unity unit testing library
-#
-# default:
-CONFIG_UNITY_ENABLE_FLOAT=y
-# default:
-CONFIG_UNITY_ENABLE_DOUBLE=y
-# default:
-# CONFIG_UNITY_ENABLE_64BIT is not set
-# default:
-# CONFIG_UNITY_ENABLE_COLOR is not set
-# default:
-CONFIG_UNITY_ENABLE_IDF_TEST_RUNNER=y
-# default:
-# CONFIG_UNITY_ENABLE_FIXTURE is not set
-# default:
-# CONFIG_UNITY_ENABLE_BACKTRACE_ON_FAIL is not set
-# end of Unity unit testing library
 
 #
 # Virtual file system
@@ -4422,35 +4685,93 @@ CONFIG_WL_SECTOR_SIZE=4096
 # end of Wear Levelling
 
 #
+# cJSON
+#
+# default:
+CONFIG_CJSON_NESTING_LIMIT=1000
+# default:
+CONFIG_CJSON_CIRCULAR_LIMIT=10000
+# end of cJSON
+
+#
+# DSP Library
+#
+# default:
+CONFIG_DSP_OPTIMIZATIONS_SUPPORTED=y
+# default:
+# CONFIG_DSP_ANSI is not set
+# default:
+CONFIG_DSP_OPTIMIZED=y
+# default:
+CONFIG_DSP_OPTIMIZATION=1
+# CONFIG_DSP_MAX_FFT_SIZE_512 is not set
+# CONFIG_DSP_MAX_FFT_SIZE_1024 is not set
+# CONFIG_DSP_MAX_FFT_SIZE_2048 is not set
+# CONFIG_DSP_MAX_FFT_SIZE_4096 is not set
+CONFIG_DSP_MAX_FFT_SIZE_8192=y
+# CONFIG_DSP_MAX_FFT_SIZE_16384 is not set
+# CONFIG_DSP_MAX_FFT_SIZE_32768 is not set
+# default:
+CONFIG_DSP_MAX_FFT_SIZE=8192
+# end of DSP Library
+
+#
 # Audio Codec Device Configuration
 #
 # default:
 # CONFIG_CODEC_I2C_BACKWARD_COMPATIBLE is not set
-# CONFIG_CODEC_ES8311_SUPPORT is not set
-# CONFIG_CODEC_ES7210_SUPPORT is not set
-# CONFIG_CODEC_ES7243_SUPPORT is not set
-# CONFIG_CODEC_ES7243E_SUPPORT is not set
-# CONFIG_CODEC_ES8156_SUPPORT is not set
-# CONFIG_CODEC_AW88298_SUPPORT is not set
+# default:
+CONFIG_CODEC_ES8311_SUPPORT=y
+# default:
+CONFIG_CODEC_ES7210_SUPPORT=y
+# default:
+CONFIG_CODEC_ES7243_SUPPORT=y
+# default:
+CONFIG_CODEC_ES7243E_SUPPORT=y
+# default:
+CONFIG_CODEC_ES8156_SUPPORT=y
+# default:
+CONFIG_CODEC_AW88298_SUPPORT=y
 CONFIG_CODEC_ES8389_SUPPORT=y
+# default:
 # CONFIG_CODEC_ES8374_SUPPORT is not set
-# CONFIG_CODEC_ES8388_SUPPORT is not set
-# CONFIG_CODEC_TAS5805M_SUPPORT is not set
+# default:
+CONFIG_CODEC_ES8388_SUPPORT=y
+# default:
+CONFIG_CODEC_TAS5805M_SUPPORT=y
 # default:
 # CONFIG_CODEC_ZL38063_SUPPORT is not set
 # default:
-# CONFIG_CODEC_CJC8910_SUPPORT is not set
+CONFIG_CODEC_CJC8910_SUPPORT=y
 # default:
-# CONFIG_CODEC_DUMMY_SUPPORT is not set
+CONFIG_CODEC_DUMMY_SUPPORT=y
 # default:
 # CONFIG_CODEC_DATA_ADC_SUPPORT is not set
 # end of Audio Codec Device Configuration
+
+#
+# ESP LVGL PORT
+#
+# default:
+# CONFIG_LVGL_PORT_ENABLE_PPA is not set
+# end of ESP LVGL PORT
+
+#
+# libpng
+#
+# default:
+CONFIG_LIBPNG_PREFER_PSRAM=y
+# end of libpng
 
 #
 # USB-OTG
 #
 # default:
 CONFIG_USB_HOST_CONTROL_TRANSFER_MAX_SIZE=256
+# default:
+CONFIG_USB_HOST_CLIENT_EVENT_HANDLING_PER_CLIENT=y
+# default:
+# CONFIG_USB_HOST_CLIENT_EVENT_HANDLING_ALL_CLIENTS is not set
 # default:
 CONFIG_USB_HOST_HW_BUFFER_BIAS_BALANCED=y
 # default:
@@ -4481,15 +4802,30 @@ CONFIG_USB_HOST_SUSPEND_ENTRY_MS=20
 # CONFIG_USB_HOST_HUBS_SUPPORTED is not set
 # end of Hub Driver Configuration
 
+#
+# Power management
+#
+# end of Power management
+
+# default:
+# CONFIG_USB_HOST_ISR_HANDLER_IN_IRAM is not set
 CONFIG_USB_HOST_ENABLE_ENUM_FILTER_CALLBACK=y
+# default:
+# CONFIG_USB_HOST_DWC_DMA_CAP_MEMORY_IN_PSRAM is not set
 # default:
 CONFIG_USB_OTG_SUPPORTED=y
 # end of USB-OTG
 
 #
-# LVGL configuration
+# zlib Configurations
 #
 # default:
+CONFIG_ZLIB_PREFER_PSRAM=y
+# end of zlib Configurations
+
+#
+# LVGL configuration
+#
 CONFIG_LV_CONF_SKIP=y
 # default:
 # CONFIG_LV_CONF_MINIMAL is not set
@@ -4514,41 +4850,23 @@ CONFIG_LV_COLOR_DEPTH=16
 #
 # Memory Settings
 #
-# default:
-CONFIG_LV_USE_BUILTIN_MALLOC=y
-# default:
-# CONFIG_LV_USE_CLIB_MALLOC is not set
-# default:
+# CONFIG_LV_USE_BUILTIN_MALLOC is not set
+CONFIG_LV_USE_CLIB_MALLOC=y
 # CONFIG_LV_USE_MICROPYTHON_MALLOC is not set
-# default:
 # CONFIG_LV_USE_RTTHREAD_MALLOC is not set
-# default:
 # CONFIG_LV_USE_CUSTOM_MALLOC is not set
-# default:
-CONFIG_LV_USE_BUILTIN_STRING=y
-# default:
-# CONFIG_LV_USE_CLIB_STRING is not set
-# default:
+# CONFIG_LV_USE_BUILTIN_STRING is not set
+CONFIG_LV_USE_CLIB_STRING=y
 # CONFIG_LV_USE_CUSTOM_STRING is not set
-# default:
-CONFIG_LV_USE_BUILTIN_SPRINTF=y
-# default:
-# CONFIG_LV_USE_CLIB_SPRINTF is not set
-# default:
+# CONFIG_LV_USE_BUILTIN_SPRINTF is not set
+CONFIG_LV_USE_CLIB_SPRINTF=y
 # CONFIG_LV_USE_CUSTOM_SPRINTF is not set
-# default:
-CONFIG_LV_MEM_SIZE_KILOBYTES=64
-# default:
-CONFIG_LV_MEM_POOL_EXPAND_SIZE_KILOBYTES=0
-# default:
-CONFIG_LV_MEM_ADR=0x0
 # end of Memory Settings
 
 #
 # HAL Settings
 #
-# default:
-CONFIG_LV_DEF_REFR_PERIOD=33
+CONFIG_LV_DEF_REFR_PERIOD=10
 # default:
 CONFIG_LV_DPI_DEF=130
 # end of HAL Settings
@@ -4719,6 +5037,7 @@ CONFIG_LV_COLOR_MIX_ROUND_OFS=128
 # CONFIG_LV_USE_OBJ_NAME is not set
 # default:
 # CONFIG_LV_USE_OBJ_PROPERTY is not set
+CONFIG_LV_USE_GESTURE_RECOGNITION=y
 # default:
 # CONFIG_LV_USE_EXT_DATA is not set
 # end of Others
@@ -4733,8 +5052,7 @@ CONFIG_LV_COLOR_MIX_ROUND_OFS=128
 CONFIG_LV_ATTRIBUTE_MEM_ALIGN_SIZE=1
 # default:
 # CONFIG_LV_ATTRIBUTE_FAST_MEM_USE_IRAM is not set
-# default:
-# CONFIG_LV_USE_FLOAT is not set
+CONFIG_LV_USE_FLOAT=y
 # default:
 # CONFIG_LV_USE_MATRIX is not set
 # default:
@@ -4758,16 +5076,14 @@ CONFIG_LV_ATTRIBUTE_MEM_ALIGN_SIZE=1
 CONFIG_LV_FONT_MONTSERRAT_14=y
 # default:
 # CONFIG_LV_FONT_MONTSERRAT_16 is not set
-# default:
-# CONFIG_LV_FONT_MONTSERRAT_18 is not set
+CONFIG_LV_FONT_MONTSERRAT_18=y
 # default:
 # CONFIG_LV_FONT_MONTSERRAT_20 is not set
 # default:
 # CONFIG_LV_FONT_MONTSERRAT_22 is not set
 # default:
 # CONFIG_LV_FONT_MONTSERRAT_24 is not set
-# default:
-# CONFIG_LV_FONT_MONTSERRAT_26 is not set
+CONFIG_LV_FONT_MONTSERRAT_26=y
 # default:
 # CONFIG_LV_FONT_MONTSERRAT_28 is not set
 # default:
@@ -5177,8 +5493,7 @@ CONFIG_LVGL_VERSION_PATCH=0
 #
 # Examples
 #
-# default:
-CONFIG_LV_BUILD_EXAMPLES=y
+# CONFIG_LV_BUILD_EXAMPLES is not set
 # end of Examples
 
 #
@@ -5218,7 +5533,8 @@ CONFIG_LV_BUILD_DEMOS=y
 # Deprecated options for backward compatibility
 # CONFIG_APP_BUILD_TYPE_ELF_RAM is not set
 # CONFIG_NO_BLOBS is not set
-# CONFIG_APP_ROLLBACK_ENABLE is not set
+CONFIG_APP_ROLLBACK_ENABLE=y
+# CONFIG_APP_ANTI_ROLLBACK is not set
 # CONFIG_BOOTLOADER_COMPILER_OPTIMIZATION_NONE is not set
 # CONFIG_LOG_BOOTLOADER_LEVEL_NONE is not set
 # CONFIG_LOG_BOOTLOADER_LEVEL_ERROR is not set
@@ -5248,21 +5564,58 @@ CONFIG_STACK_CHECK_NONE=y
 # CONFIG_STACK_CHECK_STRONG is not set
 # CONFIG_STACK_CHECK_ALL is not set
 # CONFIG_WARN_WRITE_STRINGS is not set
+# CONFIG_BLUEDROID_ENABLED is not set
+CONFIG_NIMBLE_ENABLED=y
+# CONFIG_NIMBLE_MEM_ALLOC_MODE_INTERNAL is not set
+CONFIG_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y
+# CONFIG_NIMBLE_MEM_ALLOC_MODE_DEFAULT is not set
+CONFIG_NIMBLE_PINNED_TO_CORE=0
+CONFIG_NIMBLE_PINNED_TO_CORE_0=y
+# CONFIG_NIMBLE_PINNED_TO_CORE_1 is not set
+CONFIG_NIMBLE_TASK_STACK_SIZE=4096
+CONFIG_BT_NIMBLE_TASK_STACK_SIZE=4096
+# CONFIG_NIMBLE_ROLE_CENTRAL is not set
+CONFIG_NIMBLE_ROLE_PERIPHERAL=y
+CONFIG_NIMBLE_ROLE_BROADCASTER=y
+# CONFIG_NIMBLE_ROLE_OBSERVER is not set
+# CONFIG_NIMBLE_SM_LEGACY is not set
+CONFIG_NIMBLE_SM_SC=y
+# CONFIG_NIMBLE_SM_SC_DEBUG_KEYS is not set
+CONFIG_BT_NIMBLE_SM_SC_LVL=0
+CONFIG_NIMBLE_NVS_PERSIST=y
+CONFIG_NIMBLE_MAX_BONDS=3
+CONFIG_NIMBLE_RPA_TIMEOUT=900
+CONFIG_NIMBLE_MAX_CONNECTIONS=1
+CONFIG_NIMBLE_MAX_CCCDS=8
+# CONFIG_NIMBLE_CRYPTO_STACK_MBEDTLS is not set
+CONFIG_NIMBLE_ATT_PREFERRED_MTU=256
+CONFIG_NIMBLE_L2CAP_COC_MAX_NUM=0
+CONFIG_BT_NIMBLE_MSYS1_BLOCK_COUNT=24
+CONFIG_BT_NIMBLE_ACL_BUF_COUNT=24
+CONFIG_BT_NIMBLE_ACL_BUF_SIZE=255
+CONFIG_BT_NIMBLE_HCI_EVT_BUF_SIZE=70
+CONFIG_BT_NIMBLE_HCI_EVT_HI_BUF_COUNT=30
+CONFIG_BT_NIMBLE_HCI_EVT_LO_BUF_COUNT=8
+CONFIG_NIMBLE_SVC_GAP_DEVICE_NAME="nimble"
+CONFIG_NIMBLE_GAP_DEVICE_NAME_MAX_LEN=31
+CONFIG_NIMBLE_SVC_GAP_APPEARANCE=0x0
+# CONFIG_NIMBLE_MESH is not set
+# CONFIG_NIMBLE_DEBUG is not set
+CONFIG_BTDM_CONTROLLER_MODE_BLE_ONLY=y
+# CONFIG_BTDM_CONTROLLER_MODE_BR_EDR_ONLY is not set
+# CONFIG_BTDM_CONTROLLER_MODE_BTDM is not set
+# CONFIG_BT_NIMBLE_COEX_PHY_CODED_TX_RX_TLIM_EN is not set
+CONFIG_BT_NIMBLE_COEX_PHY_CODED_TX_RX_TLIM_DIS=y
 CONFIG_SW_COEXIST_ENABLE=y
 CONFIG_ESP32_WIFI_SW_COEXIST_ENABLE=y
 CONFIG_ESP_WIFI_SW_COEXIST_ENABLE=y
 # CONFIG_EXTERNAL_COEX_ENABLE is not set
 # CONFIG_ESP_WIFI_EXTERNAL_COEXIST_ENABLE is not set
-# CONFIG_ANA_CMPR_ISR_IRAM_SAFE is not set
-# CONFIG_CAM_CTLR_DVP_CAM_ISR_IRAM_SAFE is not set
-# CONFIG_GPTIMER_ISR_IRAM_SAFE is not set
-# CONFIG_MCPWM_ISR_IRAM_SAFE is not set
 # CONFIG_EVENT_LOOP_PROFILING is not set
 CONFIG_POST_EVENTS_FROM_ISR=y
 CONFIG_POST_EVENTS_FROM_IRAM_ISR=y
 CONFIG_GDBSTUB_SUPPORT_TASKS=y
 CONFIG_GDBSTUB_MAX_TASKS=32
-# CONFIG_OTA_ALLOW_HTTP is not set
 # CONFIG_ESP_SYSTEM_PD_FLASH is not set
 CONFIG_PERIPH_CTRL_FUNC_IN_IRAM=y
 CONFIG_BROWNOUT_DET=y
@@ -5317,7 +5670,6 @@ CONFIG_TASK_WDT_CHECK_IDLE_TASK_CPU1=y
 # CONFIG_ESP32_DEBUG_STUBS_ENABLE is not set
 CONFIG_IPC_TASK_STACK_SIZE=1024
 CONFIG_TIMER_TASK_STACK_SIZE=3584
-# CONFIG_ESP32_APPTRACE_ENABLE is not set
 CONFIG_ESP32_WIFI_ENABLED=y
 CONFIG_ESP32_WIFI_STATIC_RX_BUFFER_NUM=10
 CONFIG_ESP32_WIFI_DYNAMIC_RX_BUFFER_NUM=32
@@ -5379,9 +5731,6 @@ CONFIG_WPA_MBEDTLS_TLS_CLIENT=y
 # CONFIG_WPA_WPS_SOFTAP_REGISTRAR is not set
 # CONFIG_WPA_WPS_STRICT is not set
 # CONFIG_WPA_DEBUG_PRINT is not set
-# CONFIG_ESP32_ENABLE_COREDUMP_TO_FLASH is not set
-# CONFIG_ESP32_ENABLE_COREDUMP_TO_UART is not set
-CONFIG_ESP32_ENABLE_COREDUMP_TO_NONE=y
 CONFIG_TIMER_TASK_PRIORITY=1
 CONFIG_TIMER_TASK_STACK_DEPTH=2048
 CONFIG_TIMER_QUEUE_LENGTH=10

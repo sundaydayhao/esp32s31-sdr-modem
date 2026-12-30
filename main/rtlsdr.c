@@ -1,3 +1,7 @@
+/* RTL2832U/R82xx register programming derives from librtlsdr and the
+ * RTL-SDR Blog driver (GPL-2.0-or-later). Original tuner authors include
+ * Mauro Carvalho Chehab and Steve Markgraf. See third_party/rtl-sdr-blog
+ * for sources and licensing. */
 #include "rtlsdr.h"
 
 #include <stdio.h>
@@ -10,6 +14,7 @@
 #include "esp_check.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "usb_host_service.h"
 
 #define RTLSDR_VID_REALTEK        0x0bda
@@ -138,6 +143,13 @@ static const r82xx_freq_range_t r82xx_freq_ranges[] = {
 
 struct rtlsdr {
     rtlsdr_config_t cfg;
+    rtlsdr_config_t pending_config;
+    bool config_pending, interface_claimed, fault, reconnect_pending;
+    unsigned in_flight;
+    usb_transfer_t *control;
+    SemaphoreHandle_t control_done;
+    bool control_pending;
+    char last_status[80];
     rtlsdr_samples_cb_t samples_cb;
     rtlsdr_status_cb_t status_cb;
     void *cb_ctx;
@@ -185,6 +197,7 @@ static bool is_rtlsdr_vid_pid(uint16_t vid, uint16_t pid)
 
 static void set_status(rtlsdr_t *dev, const char *status)
 {
+    snprintf(dev->last_status,sizeof(dev->last_status),"%s",status);
     ESP_LOGI(TAG, "%s", status);
     if (dev->status_cb) {
         dev->status_cb(status, dev->cb_ctx);
@@ -193,14 +206,15 @@ static void set_status(rtlsdr_t *dev, const char *status)
 
 static void ctrl_done_cb(usb_transfer_t *transfer)
 {
-    xSemaphoreGive((SemaphoreHandle_t)transfer->context);
+    rtlsdr_t *dev = transfer->context;
+    dev->control_pending = false;
+    xSemaphoreGive(dev->control_done);
 }
 
 static esp_err_t wait_for_transfer_done(rtlsdr_t *dev, SemaphoreHandle_t done, uint32_t timeout_ms)
 {
-    TickType_t deadline = xTaskGetTickCount() + pdMS_TO_TICKS(timeout_ms);
-
-    while (xTaskGetTickCount() < deadline) {
+    TickType_t start = xTaskGetTickCount();
+    while ((TickType_t)(xTaskGetTickCount() - start) < pdMS_TO_TICKS(timeout_ms)) {
         if (xSemaphoreTake(done, 0) == pdTRUE) {
             return ESP_OK;
         }
@@ -222,15 +236,10 @@ static esp_err_t ctrl_transfer(rtlsdr_t *dev,
                                uint8_t *data,
                                uint16_t len)
 {
-    usb_transfer_t *transfer = NULL;
-    ESP_RETURN_ON_ERROR(usb_host_transfer_alloc(sizeof(usb_setup_packet_t) + len, 0, &transfer),
-                        TAG, "alloc ctrl transfer");
-
-    SemaphoreHandle_t done = xSemaphoreCreateBinary();
-    if (!done) {
-        usb_host_transfer_free(transfer);
-        return ESP_ERR_NO_MEM;
-    }
+    if (dev->control_pending || dev->gone || len > 256) return ESP_ERR_INVALID_STATE;
+    usb_transfer_t *transfer = dev->control;
+    SemaphoreHandle_t done = dev->control_done;
+    (void)xSemaphoreTake(done, 0);
 
     usb_setup_packet_t *setup = (usb_setup_packet_t *)transfer->data_buffer;
     setup->bmRequestType = bm_request_type;
@@ -245,11 +254,20 @@ static esp_err_t ctrl_transfer(rtlsdr_t *dev,
     transfer->num_bytes = sizeof(*setup) + len;
     transfer->device_handle = dev->dev_hdl;
     transfer->callback = ctrl_done_cb;
-    transfer->context = done;
+    transfer->context = dev;
 
     esp_err_t ret = usb_host_transfer_submit_control(dev->client, transfer);
     if (ret == ESP_OK) {
+        dev->control_pending = true;
         ret = wait_for_transfer_done(dev, done, CTRL_TIMEOUT_MS);
+        if (ret != ESP_OK) {
+            dev->fault = true;
+            (void)usb_host_endpoint_halt(dev->dev_hdl, 0);
+            (void)usb_host_endpoint_flush(dev->dev_hdl, 0);
+            (void)wait_for_transfer_done(dev, done, 500);
+            /* The persistent transfer and callback context remain alive even
+             * when a broken device does not complete cancellation. */
+        }
     }
     if (ret == ESP_OK && transfer->status != USB_TRANSFER_STATUS_COMPLETED) {
         ESP_LOGW(TAG, "control transfer status %d", transfer->status);
@@ -262,12 +280,11 @@ static esp_err_t ctrl_transfer(rtlsdr_t *dev,
         }
         ret = ESP_FAIL;
     }
+    if (ret == ESP_OK && transfer->actual_num_bytes != (int)(sizeof(*setup) + len)) ret = ESP_ERR_INVALID_SIZE;
     if (ret == ESP_OK && (bm_request_type & USB_BM_REQUEST_TYPE_DIR_IN) && len && data) {
         memcpy(data, transfer->data_buffer + sizeof(*setup), len);
     }
 
-    vSemaphoreDelete(done);
-    usb_host_transfer_free(transfer);
     if (ret != ESP_OK) {
         vTaskDelay(pdMS_TO_TICKS(CTRL_EVENT_POLL_MS));
         for (int i = 0; i < CTRL_DRAIN_POLLS; i++) {
@@ -1177,11 +1194,34 @@ static esp_err_t r82xx_init_tuner(rtlsdr_t *dev)
 
 static esp_err_t r82xx_set_freq(rtlsdr_t *dev, uint32_t center_freq_hz)
 {
-    uint32_t lo_freq = center_freq_hz + dev->r82xx_int_freq_hz;
+    bool v4 = dev->cfg.frontend == SDR_BLOG_V4;
+    if (v4 && dev->tuner_chip != R82XX_CHIP_R828D) {
+        set_status(dev,"BLOG V4 PROFILE REQUIRES R828D TUNER");return ESP_ERR_NOT_SUPPORTED;
+    }
+    uint32_t converted = v4 && center_freq_hz < 28800000U ? center_freq_hz + 28800000U : center_freq_hz;
+    uint32_t lo_freq = converted + dev->r82xx_int_freq_hz;
     ESP_RETURN_ON_ERROR(r82xx_set_mux(dev, lo_freq), TAG, "r82xx set mux");
     ESP_RETURN_ON_ERROR(r82xx_set_pll(dev, lo_freq), TAG, "r82xx set pll");
 
-    if (dev->tuner_chip == R82XX_CHIP_R828D) {
+    if (v4) {
+        /* RTL-SDR Blog's V4 R828D register sequence, including its HF mixer.
+         * See third_party/rtl-sdr-blog/COPYING. */
+        uint8_t notch = (center_freq_hz <= 2200000U ||
+            (center_freq_hz >= 85000000U && center_freq_hz <= 112000000U) ||
+            (center_freq_hz >= 172000000U && center_freq_hz <= 242000000U)) ? 0 : 8;
+        bool hf = center_freq_hz <= 28800000U;
+        bool vhf = !hf && center_freq_hz < 250000000U;
+        ESP_RETURN_ON_ERROR(r82xx_write_reg_mask(dev, 0x17, notch, 8), TAG, "V4 notch");
+        if (hf) {
+            ESP_RETURN_ON_ERROR(r82xx_write_reg_mask(dev, 0x1a, 0x40, 0xc3), TAG, "V4 HF filter");
+            ESP_RETURN_ON_ERROR(r82xx_write_reg(dev, 0x1b, 0), TAG, "V4 HF tracking");
+        }
+        ESP_RETURN_ON_ERROR(r82xx_write_reg_mask(dev, 0x06, hf ? 8 : 0, 8), TAG, "V4 HF input");
+        ESP_RETURN_ON_ERROR(rtlsdr_set_gpio_output(dev, 5), TAG, "V4 switch output");
+        ESP_RETURN_ON_ERROR(rtlsdr_set_gpio_bit(dev, 5, !hf), TAG, "V4 mixer switch");
+        ESP_RETURN_ON_ERROR(r82xx_write_reg_mask(dev, 0x05, vhf ? 0x40 : 0, 0x40), TAG, "V4 VHF input");
+        ESP_RETURN_ON_ERROR(r82xx_write_reg_mask(dev, 0x05, (!hf && !vhf) ? 0 : 0x20, 0x20), TAG, "V4 UHF input");
+    } else if (dev->tuner_chip == R82XX_CHIP_R828D) {
         uint8_t air_cable1 = (center_freq_hz > 345000000U) ? 0x00 : 0x60;
         if (air_cable1 != dev->r82xx_input) {
             dev->r82xx_input = air_cable1;
@@ -1201,12 +1241,8 @@ static esp_err_t rtlsdr_probe_tuner(rtlsdr_t *dev)
         if (ret == ESP_OK) {
             return ESP_OK;
         }
-        last_ret = ret;
-        if (ret != ESP_ERR_NOT_FOUND) {
-            vTaskDelay(pdMS_TO_TICKS(TUNER_PROBE_RETRY_MS));
-            continue;
-        }
-
+        /* Try the other family whatever the R82xx probe returned: an absent
+         * address shows up as a stalled transfer, not as a clean "not found". */
         ret = fitipower_probe_tuner(dev);
         if (ret == ESP_OK) {
             return ESP_OK;
@@ -1259,12 +1295,39 @@ static esp_err_t rtlsdr_init_tuner(rtlsdr_t *dev)
     return ESP_ERR_NOT_SUPPORTED;
 }
 
+/* Runtime gain change; the initial value is applied by rtlsdr_init_tuner. */
+static esp_err_t rtlsdr_apply_gain(rtlsdr_t *dev)
+{
+    bool r82xx = dev->tuner_type == RTL_TUNER_R82XX && dev->r82xx_init_done;
+    bool fc0012 = dev->tuner_type == RTL_TUNER_FC0012 && dev->fitipower_init_done;
+    bool fc0013 = dev->tuner_type == RTL_TUNER_FC0013 && dev->fitipower_init_done;
+    if (!r82xx && !fc0012 && !fc0013) return ESP_OK;
+    int gain = dev->cfg.tuner_gain_tenths_db;
+    bool manual = gain > 0;
+    ESP_RETURN_ON_ERROR(rtlsdr_set_i2c_repeater(dev, true), TAG, "i2c repeater on");
+    esp_err_t ret = r82xx ? r82xx_set_gain(dev, manual, gain)
+                  : fc0012 ? fc0012_set_gain(dev, manual, gain)
+                           : fc0013_set_gain(dev, manual, gain);
+    (void)rtlsdr_set_i2c_repeater(dev, false);
+    return ret;
+}
+
 static esp_err_t rtlsdr_apply_center_freq(rtlsdr_t *dev, uint32_t center_freq_hz)
 {
     if (!dev->dev_hdl || dev->tuner_type == RTL_TUNER_NONE) {
         return ESP_ERR_INVALID_STATE;
     }
 
+    if (dev->cfg.frontend == SDR_DIRECT_Q && center_freq_hz <= 28800000U) {
+        ESP_RETURN_ON_ERROR(rtlsdr_demod_write_reg(dev, 1, 0xb1, 0x1a, 1), TAG, "direct IF");
+        ESP_RETURN_ON_ERROR(rtlsdr_demod_write_reg(dev, 1, 0x15, 0, 1), TAG, "direct spectrum");
+        ESP_RETURN_ON_ERROR(rtlsdr_demod_write_reg(dev, 0, 0x08, 0x4d, 1), TAG, "direct ADC");
+        ESP_RETURN_ON_ERROR(rtlsdr_demod_write_reg(dev, 0, 0x06, 0x90, 1), TAG, "direct Q input");
+        ESP_RETURN_ON_ERROR(rtlsdr_set_if_freq(dev, center_freq_hz), TAG, "direct frequency");
+        dev->cfg.center_freq_hz = center_freq_hz;
+        return ESP_OK;
+    }
+    ESP_RETURN_ON_ERROR(rtlsdr_configure_tuner_if(dev), TAG, "restore tuner IF");
     ESP_RETURN_ON_ERROR(rtlsdr_set_i2c_repeater(dev, true), TAG, "i2c repeater on");
     esp_err_t ret;
     if (dev->tuner_type == RTL_TUNER_R82XX) {
@@ -1295,32 +1358,6 @@ static esp_err_t rtlsdr_apply_center_freq(rtlsdr_t *dev, uint32_t center_freq_hz
              dev->tuner_type == RTL_TUNER_FC0012 ? "FC0012" :
              (dev->tuner_type == RTL_TUNER_FC0013 ? "FC0013" : "R82xx"));
     return ESP_OK;
-}
-
-static bool rtlsdr_take_pending_tune(rtlsdr_t *dev, uint32_t *freq_hz)
-{
-    bool pending;
-    portENTER_CRITICAL(&dev->tune_lock);
-    pending = dev->tune_pending;
-    if (pending) {
-        *freq_hz = dev->pending_center_freq_hz;
-        dev->tune_pending = false;
-    }
-    portEXIT_CRITICAL(&dev->tune_lock);
-    return pending;
-}
-
-static bool rtlsdr_take_pending_sample_rate(rtlsdr_t *dev, uint32_t *sample_rate_hz)
-{
-    bool pending;
-    portENTER_CRITICAL(&dev->tune_lock);
-    pending = dev->sample_rate_pending;
-    if (pending) {
-        *sample_rate_hz = dev->pending_sample_rate_hz;
-        dev->sample_rate_pending = false;
-    }
-    portEXIT_CRITICAL(&dev->tune_lock);
-    return pending;
 }
 
 static esp_err_t rtlsdr_set_fir(rtlsdr_t *dev)
@@ -1489,23 +1526,29 @@ static bool find_bulk_endpoint(rtlsdr_t *dev, const usb_config_desc_t *config)
 static void bulk_done_cb(usb_transfer_t *transfer)
 {
     rtlsdr_t *dev = (rtlsdr_t *)transfer->context;
+    if (dev && dev->in_flight) --dev->in_flight;
     if (!dev || dev->shutting_down || !dev->streaming) {
         return;
     }
 
     if (transfer->status == USB_TRANSFER_STATUS_COMPLETED && transfer->actual_num_bytes > 0) {
         if (dev->samples_cb) {
-            dev->samples_cb(transfer->data_buffer, (size_t)transfer->actual_num_bytes, dev->cb_ctx);
+            dev->samples_cb(transfer->data_buffer, (size_t)transfer->actual_num_bytes, dev->cfg.generation, dev->cb_ctx);
         }
         transfer->num_bytes = usb_round_up_to_mps(CONFIG_RTLSDR_BULK_TRANSFER_SIZE, dev->bulk_mps);
         esp_err_t ret = usb_host_transfer_submit(transfer);
+        if (ret == ESP_OK) ++dev->in_flight;
         if (ret != ESP_OK) {
             ESP_LOGW(TAG, "bulk resubmit failed: %s", esp_err_to_name(ret));
             dev->streaming = false;
+            dev->fault = true;
+            set_status(dev,"USB BULK RESUBMIT FAILED");
         }
     } else {
         ESP_LOGW(TAG, "bulk transfer status %d len %d", transfer->status, transfer->actual_num_bytes);
         dev->streaming = false;
+        dev->fault = true;
+        set_status(dev,"USB BULK TRANSFER ERROR");
     }
 }
 
@@ -1515,7 +1558,8 @@ static esp_err_t start_bulk_stream(rtlsdr_t *dev)
     ESP_RETURN_ON_FALSE(transfer_size > 0, ESP_ERR_INVALID_STATE, TAG, "bad bulk MPS");
 
     for (int i = 0; i < CONFIG_RTLSDR_NUM_TRANSFERS; i++) {
-        ESP_RETURN_ON_ERROR(usb_host_transfer_alloc(transfer_size, 0, &dev->transfers[i]), TAG, "alloc bulk");
+        if (!dev->transfers[i])
+            ESP_RETURN_ON_ERROR(usb_host_transfer_alloc(transfer_size, 0, &dev->transfers[i]), TAG, "alloc bulk");
         dev->transfers[i]->device_handle = dev->dev_hdl;
         dev->transfers[i]->bEndpointAddress = dev->bulk_in_ep;
         dev->transfers[i]->num_bytes = transfer_size;
@@ -1526,6 +1570,7 @@ static esp_err_t start_bulk_stream(rtlsdr_t *dev)
     dev->streaming = true;
     for (int i = 0; i < CONFIG_RTLSDR_NUM_TRANSFERS; i++) {
         esp_err_t ret = usb_host_transfer_submit(dev->transfers[i]);
+        if (ret == ESP_OK) ++dev->in_flight;
         if (ret != ESP_OK) {
             dev->streaming = false;
             return ret;
@@ -1545,9 +1590,23 @@ static void free_bulk_transfers(rtlsdr_t *dev)
     }
 }
 
-static void close_device(rtlsdr_t *dev)
+static bool pause_bulk(rtlsdr_t *dev)
 {
     dev->streaming = false;
+    if (dev->dev_hdl && dev->bulk_in_ep && dev->interface_claimed) {
+        (void)usb_host_endpoint_halt(dev->dev_hdl, dev->bulk_in_ep);
+        (void)usb_host_endpoint_flush(dev->dev_hdl, dev->bulk_in_ep);
+    }
+    TickType_t start = xTaskGetTickCount();
+    while ((dev->in_flight || dev->control_pending) &&
+           (TickType_t)(xTaskGetTickCount() - start) < pdMS_TO_TICKS(1500))
+        (void)usb_host_client_handle_events(dev->client, pdMS_TO_TICKS(10));
+    return !dev->in_flight && !dev->control_pending;
+}
+
+static bool close_device(rtlsdr_t *dev)
+{
+    if (!pause_bulk(dev)) { set_status(dev, "USB DRAIN PENDING; UNPLUG DONGLE"); return false; }
     dev->r82xx_init_done = false;
     dev->r82xx_has_lock = false;
     dev->fitipower_init_done = false;
@@ -1559,10 +1618,12 @@ static void close_device(rtlsdr_t *dev)
             usb_host_endpoint_flush(dev->dev_hdl, dev->bulk_in_ep);
         }
         free_bulk_transfers(dev);
-        usb_host_interface_release(dev->client, dev->dev_hdl, dev->interface_num);
+        if (dev->interface_claimed) usb_host_interface_release(dev->client, dev->dev_hdl, dev->interface_num);
         usb_host_device_close(dev->client, dev->dev_hdl);
         dev->dev_hdl = NULL;
     }
+    dev->interface_claimed = false; dev->bulk_in_ep = 0;
+    return true;
 }
 
 static esp_err_t open_if_rtlsdr(rtlsdr_t *dev, uint8_t addr)
@@ -1577,6 +1638,12 @@ static esp_err_t open_if_rtlsdr(rtlsdr_t *dev, uint8_t addr)
         dev->dev_hdl = NULL;
         return ESP_ERR_NOT_FOUND;
     }
+    usb_device_info_t info;
+    ESP_RETURN_ON_ERROR(usb_host_device_info(dev->dev_hdl,&info),TAG,"USB speed");
+    if(info.speed!=USB_SPEED_HIGH) {
+        set_status(dev,"RTL-SDR NEEDS HIGH-SPEED USB HOST");
+        return ESP_ERR_NOT_SUPPORTED;
+    }
 
     const usb_config_desc_t *config = NULL;
     ESP_RETURN_ON_ERROR(usb_host_get_active_config_descriptor(dev->dev_hdl, &config), TAG, "config desc");
@@ -1588,6 +1655,7 @@ static esp_err_t open_if_rtlsdr(rtlsdr_t *dev, uint8_t addr)
 
     ESP_RETURN_ON_ERROR(usb_host_interface_claim(dev->client, dev->dev_hdl, dev->interface_num, dev->alt_setting),
                         TAG, "claim interface");
+    dev->interface_claimed = true;
 
     esp_err_t ret = ESP_OK;
     if (dev->cfg.baseband_init) {
@@ -1665,10 +1733,38 @@ static void rtlsdr_task(void *arg)
     }
 
     set_status(dev, "WAITING FOR RTL2832U");
+    /* A dongle left powered across a P4 reset can fail the first short
+     * device descriptor request. IDF then waits for a new connection.
+     * Retry the root port once, before any client device has been seen;
+     * never cycle an established stream or continuously poll an empty port. */
+    int64_t startup_retry_at = esp_timer_get_time() + 6000000;
     while (!dev->shutting_down) {
         ret = usb_host_client_handle_events(dev->client, pdMS_TO_TICKS(100));
         if (ret != ESP_OK && ret != ESP_ERR_TIMEOUT) {
             ESP_LOGW(TAG, "client events: %s", esp_err_to_name(ret));
+        }
+
+        portENTER_CRITICAL(&dev->tune_lock);
+        bool reconnect = dev->reconnect_pending;
+        dev->reconnect_pending = false;
+        portEXIT_CRITICAL(&dev->tune_lock);
+        if (dev->new_dev_pending || reconnect) startup_retry_at = 0;
+        if (startup_retry_at && esp_timer_get_time() >= startup_retry_at) {
+            startup_retry_at = 0;
+            reconnect = true;
+            ESP_LOGW(TAG, "No device enumerated at startup; retrying root port once");
+        }
+        if (reconnect) {
+            if (!close_device(dev)) {
+                portENTER_CRITICAL(&dev->tune_lock);
+                dev->reconnect_pending = true;
+                portEXIT_CRITICAL(&dev->tune_lock);
+                continue;
+            }
+            dev->fault = dev->gone = dev->new_dev_pending = false;
+            set_status(dev, "USB PORT RESTARTING");
+            ret = usb_host_service_restart_port();
+            set_status(dev, ret == ESP_OK ? "WAITING FOR RTL2832U" : "USB PORT RESTART FAILED");
         }
 
         if (dev->new_dev_pending) {
@@ -1678,56 +1774,52 @@ static void rtlsdr_task(void *arg)
                 ret = open_if_rtlsdr(dev, addr);
                 if (ret == ESP_ERR_NOT_FOUND) {
                     set_status(dev, "USB DEVICE IS NOT RTLSDR");
+                    if (dev->dev_hdl) dev->fault = !close_device(dev);
                 } else if (ret == ESP_ERR_NOT_SUPPORTED) {
-                    set_status(dev, "SUPPORTED TUNER NOT FOUND");
+                    dev->fault = true;
                 } else if (ret != ESP_OK) {
                     ESP_LOGW(TAG, "open RTL-SDR failed: %s", esp_err_to_name(ret));
                     set_status(dev, "RTLSDR OPEN FAILED");
-                    close_device(dev);
+                    dev->fault = !close_device(dev);
                 }
             }
         }
 
         if (dev->gone) {
             dev->gone = false;
-            close_device(dev);
+            dev->fault = !close_device(dev);
             set_status(dev, "RTLSDR DISCONNECTED");
         }
 
-        uint32_t sample_rate_hz = 0;
-        if (rtlsdr_take_pending_sample_rate(dev, &sample_rate_hz)) {
-            if (dev->dev_hdl) {
-                ret = rtlsdr_apply_sample_rate(dev, sample_rate_hz);
-                if (ret != ESP_OK) {
-                    set_status(dev, "RTLSDR SAMPLE RATE FAILED");
-                }
-            } else {
-                dev->cfg.sample_rate_hz = sample_rate_hz;
-            }
+        rtlsdr_config_t requested;
+        portENTER_CRITICAL(&dev->tune_lock);
+        bool changed = dev->config_pending;
+        requested = dev->pending_config;
+        dev->config_pending = false;
+        portEXIT_CRITICAL(&dev->tune_lock);
+        if (changed) {
+            if (!dev->dev_hdl) dev->cfg = requested;
+            else if (pause_bulk(dev)) {
+                bool gain_changed = requested.tuner_gain_tenths_db != dev->cfg.tuner_gain_tenths_db;
+                dev->cfg = requested;
+                ret = rtlsdr_apply_sample_rate(dev, requested.sample_rate_hz);
+                if (ret == ESP_OK) ret = rtlsdr_apply_center_freq(dev, requested.center_freq_hz);
+                if (ret == ESP_OK && gain_changed) ret = rtlsdr_apply_gain(dev);
+                if (ret == ESP_OK) ret = rtlsdr_reset_buffer(dev);
+                if (ret == ESP_OK) ret = usb_host_endpoint_clear(dev->dev_hdl, dev->bulk_in_ep);
+                if (ret == ESP_OK) ret = start_bulk_stream(dev);
+                if (ret != ESP_OK) { dev->fault = true; set_status(dev, "RTLSDR CONFIGURATION FAILED"); }
+            } else { dev->fault = true; set_status(dev, "USB DRAIN PENDING; UNPLUG DONGLE"); }
+        }
+        if (dev->fault && close_device(dev)) {
+            dev->fault = false;
+            char reason[80];snprintf(reason,sizeof(reason),"Reconnect: %.60s",dev->last_status);
+            set_status(dev,reason);
         }
 
-        uint32_t tune_hz = 0;
-        if (rtlsdr_take_pending_tune(dev, &tune_hz)) {
-            if (dev->dev_hdl) {
-                ret = rtlsdr_apply_center_freq(dev, tune_hz);
-                if (ret == ESP_OK) {
-                    char status[64];
-                    snprintf(status,
-                             sizeof(status),
-                             "TUNED %lu.%03lu MHz",
-                             (unsigned long)(tune_hz / 1000000U),
-                             (unsigned long)((tune_hz / 1000U) % 1000U));
-                    set_status(dev, status);
-                } else {
-                    set_status(dev, "RTLSDR TUNE FAILED");
-                }
-            } else {
-                dev->cfg.center_freq_hz = tune_hz;
-            }
-        }
     }
 
-    close_device(dev);
+    while (!close_device(dev)) vTaskDelay(pdMS_TO_TICKS(100));
     if (dev->client) {
         usb_host_client_deregister(dev->client);
         dev->client = NULL;
@@ -1746,6 +1838,7 @@ esp_err_t rtlsdr_start(rtlsdr_t **out_dev,
     rtlsdr_t *dev = calloc(1, sizeof(*dev));
     ESP_RETURN_ON_FALSE(dev, ESP_ERR_NO_MEM, TAG, "no memory");
     dev->cfg = *config;
+    dev->pending_config = *config;
     dev->samples_cb = samples_cb;
     dev->status_cb = status_cb;
     dev->cb_ctx = cb_ctx;
@@ -1758,8 +1851,16 @@ esp_err_t rtlsdr_start(rtlsdr_t **out_dev,
         return ESP_ERR_NO_MEM;
     }
 
-    BaseType_t ok = xTaskCreatePinnedToCore(rtlsdr_task, "rtlsdr", 8192, dev, 6, &dev->task, 0);
+    dev->control_done = xSemaphoreCreateBinary();
+    esp_err_t alloc = usb_host_transfer_alloc(sizeof(usb_setup_packet_t) + 256, 0, &dev->control);
+    if (!dev->control_done || alloc != ESP_OK) {
+        if (dev->control_done) vSemaphoreDelete(dev->control_done);
+        if (dev->control) usb_host_transfer_free(dev->control);
+        vSemaphoreDelete(dev->done_sem); free(dev); return ESP_ERR_NO_MEM;
+    }
+    BaseType_t ok = xTaskCreatePinnedToCore(rtlsdr_task, "rtlsdr", 8192, dev, USB_HOST_CLIENT_PRIORITY, &dev->task, 0);
     if (ok != pdTRUE) {
+        vSemaphoreDelete(dev->control_done); usb_host_transfer_free(dev->control);
         vSemaphoreDelete(dev->done_sem);
         free(dev);
         return ESP_ERR_NO_MEM;
@@ -1769,60 +1870,22 @@ esp_err_t rtlsdr_start(rtlsdr_t **out_dev,
     return ESP_OK;
 }
 
-void rtlsdr_stop(rtlsdr_t *dev)
+esp_err_t rtlsdr_configure(rtlsdr_t *dev, const rtlsdr_config_t *config)
 {
-    if (!dev) {
-        return;
-    }
-    dev->shutting_down = true;
-    if (dev->client) {
-        usb_host_client_unblock(dev->client);
-    }
-    xSemaphoreTake(dev->done_sem, pdMS_TO_TICKS(3000));
-    vSemaphoreDelete(dev->done_sem);
-    free(dev);
-}
-
-esp_err_t rtlsdr_set_center_freq_hz(rtlsdr_t *dev, uint32_t center_freq_hz)
-{
-    if (!dev || center_freq_hz == 0) {
-        return ESP_ERR_INVALID_ARG;
-    }
-
+    if (!dev || !config || !config->center_freq_hz ||
+        (config->sample_rate_hz != 288000 && config->sample_rate_hz != 2000000)) return ESP_ERR_INVALID_ARG;
     portENTER_CRITICAL(&dev->tune_lock);
-    dev->pending_center_freq_hz = center_freq_hz;
-    dev->tune_pending = true;
+    dev->pending_config = *config; dev->config_pending = true;
     portEXIT_CRITICAL(&dev->tune_lock);
-
-    if (dev->client) {
-        usb_host_client_unblock(dev->client);
-    }
     return ESP_OK;
 }
 
-esp_err_t rtlsdr_set_sample_rate_hz(rtlsdr_t *dev, uint32_t sample_rate_hz)
+esp_err_t rtlsdr_reconnect(rtlsdr_t *dev)
 {
-    if (!dev || sample_rate_hz == 0) {
-        return ESP_ERR_INVALID_ARG;
-    }
-
+    if (!dev || dev->shutting_down) return ESP_ERR_INVALID_STATE;
     portENTER_CRITICAL(&dev->tune_lock);
-    dev->pending_sample_rate_hz = sample_rate_hz;
-    dev->sample_rate_pending = true;
+    dev->reconnect_pending = true;
     portEXIT_CRITICAL(&dev->tune_lock);
-
-    if (dev->client) {
-        usb_host_client_unblock(dev->client);
-    }
+    if (dev->client) usb_host_client_unblock(dev->client);
     return ESP_OK;
-}
-
-uint32_t rtlsdr_get_center_freq_hz(const rtlsdr_t *dev)
-{
-    return dev ? dev->cfg.center_freq_hz : 0;
-}
-
-uint32_t rtlsdr_get_sample_rate_hz(const rtlsdr_t *dev)
-{
-    return dev ? dev->cfg.sample_rate_hz : 0;
 }

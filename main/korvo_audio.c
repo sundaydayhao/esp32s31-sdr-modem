@@ -29,13 +29,14 @@ struct korvo_audio_output {
     korvo_audio_output_config_t cfg;
     i2c_master_bus_handle_t i2c_bus;
     bool owns_i2c_bus;
-    i2s_chan_handle_t i2s_tx;
+    i2s_chan_handle_t i2s_tx, i2s_rx;
     const audio_codec_data_if_t *data_if;
     const audio_codec_ctrl_if_t *ctrl_if;
     const audio_codec_gpio_if_t *gpio_if;
     const audio_codec_if_t *codec_if;
     esp_codec_dev_handle_t codec_dev;
     int16_t tdm_frame[KORVO_AUDIO_STEREO_FRAME_COUNT * KORVO_AUDIO_ACTIVE_CHANNELS];
+    int16_t rx_frame[KORVO_AUDIO_STEREO_FRAME_COUNT * KORVO_AUDIO_ACTIVE_CHANNELS];
 };
 
 static const char *TAG = "korvo_audio";
@@ -97,15 +98,20 @@ static esp_err_t force_es8389_tdm_format(korvo_audio_output_t *audio)
 
 static esp_err_t force_i2s_tdm_slot_format(korvo_audio_output_t *audio)
 {
+    /* esp_codec_dev reconfigures both directions on open; restore both. */
     i2s_tdm_slot_config_t slot_cfg = make_tdm_slot_config();
-    esp_err_t ret = i2s_channel_disable(audio->i2s_tx);
-    if (ret != ESP_OK && ret != ESP_ERR_INVALID_STATE) {
-        return ret;
+    const i2s_chan_handle_t channels[] = {audio->i2s_tx, audio->i2s_rx};
+    for (unsigned n = 0; n < 2; ++n) {
+        esp_err_t ret = i2s_channel_disable(channels[n]);
+        if (ret != ESP_OK && ret != ESP_ERR_INVALID_STATE) {
+            return ret;
+        }
+        ESP_RETURN_ON_ERROR(i2s_channel_reconfig_tdm_slot(channels[n], &slot_cfg),
+                            TAG,
+                            "reconfig i2s tdm slot");
     }
-    ESP_RETURN_ON_ERROR(i2s_channel_reconfig_tdm_slot(audio->i2s_tx, &slot_cfg),
-                        TAG,
-                        "reconfig i2s tdm slot");
     ESP_RETURN_ON_ERROR(i2s_channel_enable(audio->i2s_tx), TAG, "enable i2s tx");
+    ESP_RETURN_ON_ERROR(i2s_channel_enable(audio->i2s_rx), TAG, "enable i2s rx");
     return ESP_OK;
 }
 
@@ -141,7 +147,7 @@ static esp_err_t init_i2s(korvo_audio_output_t *audio)
     chan_cfg.dma_desc_num = 6;
     chan_cfg.dma_frame_num = 240;
 
-    ESP_RETURN_ON_ERROR(i2s_new_channel(&chan_cfg, &audio->i2s_tx, NULL), TAG, "new i2s tx");
+    ESP_RETURN_ON_ERROR(i2s_new_channel(&chan_cfg, &audio->i2s_tx, &audio->i2s_rx), TAG, "new i2s channels");
 
     i2s_tdm_config_t tdm_cfg = {
         .clk_cfg = I2S_TDM_CLK_DEFAULT_CONFIG(audio->cfg.sample_rate_hz),
@@ -162,6 +168,8 @@ static esp_err_t init_i2s(korvo_audio_output_t *audio)
 
     ESP_RETURN_ON_ERROR(i2s_channel_init_tdm_mode(audio->i2s_tx, &tdm_cfg), TAG, "init i2s tdm");
     ESP_RETURN_ON_ERROR(i2s_channel_enable(audio->i2s_tx), TAG, "enable i2s tx");
+    ESP_RETURN_ON_ERROR(i2s_channel_init_tdm_mode(audio->i2s_rx, &tdm_cfg), TAG, "init i2s rx tdm");
+    ESP_RETURN_ON_ERROR(i2s_channel_enable(audio->i2s_rx), TAG, "enable i2s rx");
     return ESP_OK;
 }
 
@@ -169,7 +177,7 @@ static esp_err_t init_codec(korvo_audio_output_t *audio)
 {
     audio_codec_i2s_cfg_t i2s_cfg = {
         .port = audio->cfg.i2s_port,
-        .rx_handle = NULL,
+        .rx_handle = audio->i2s_rx,
         .tx_handle = audio->i2s_tx,
     };
     audio->data_if = audio_codec_new_i2s_data(&i2s_cfg);
@@ -193,7 +201,7 @@ static esp_err_t init_codec(korvo_audio_output_t *audio)
     es8389_codec_cfg_t codec_cfg = {
         .ctrl_if = audio->ctrl_if,
         .gpio_if = audio->gpio_if,
-        .codec_mode = ESP_CODEC_DEV_WORK_MODE_DAC,
+        .codec_mode = ESP_CODEC_DEV_WORK_MODE_BOTH,
         .pa_pin = audio->cfg.pa_gpio,
         .pa_reverted = false,
         .master_mode = false,
@@ -204,7 +212,7 @@ static esp_err_t init_codec(korvo_audio_output_t *audio)
     ESP_RETURN_ON_FALSE(audio->codec_if, ESP_ERR_NO_MEM, TAG, "new es8389 codec");
 
     esp_codec_dev_cfg_t dev_cfg = {
-        .dev_type = ESP_CODEC_DEV_TYPE_OUT,
+        .dev_type = ESP_CODEC_DEV_TYPE_IN_OUT,
         .codec_if = audio->codec_if,
         .data_if = audio->data_if,
     };
@@ -296,6 +304,11 @@ void korvo_audio_output_destroy(korvo_audio_output_t *audio)
         (void)i2s_del_channel(audio->i2s_tx);
         audio->i2s_tx = NULL;
     }
+    if (audio->i2s_rx) {
+        (void)i2s_channel_disable(audio->i2s_rx);
+        (void)i2s_del_channel(audio->i2s_rx);
+        audio->i2s_rx = NULL;
+    }
     if (audio->owns_i2c_bus && audio->i2c_bus) {
         (void)i2c_del_master_bus(audio->i2c_bus);
         audio->i2c_bus = NULL;
@@ -318,6 +331,32 @@ esp_err_t korvo_audio_output_set_volume(korvo_audio_output_t *audio, int volume_
                         TAG,
                         "set codec volume");
     return ESP_OK;
+}
+
+esp_err_t korvo_audio_set_input_gain(korvo_audio_output_t *audio, float gain_db)
+{
+    ESP_RETURN_ON_FALSE(audio && audio->codec_dev, ESP_ERR_INVALID_ARG, TAG, "bad gain args");
+    return esp_codec_dev_set_in_gain(audio->codec_dev, gain_db) == ESP_CODEC_DEV_OK ? ESP_OK : ESP_FAIL;
+}
+
+size_t korvo_audio_read_mono(korvo_audio_output_t *audio, int16_t *samples,
+                             size_t sample_count, uint32_t timeout_ms)
+{
+    if (!audio || !audio->i2s_rx || !samples) return 0;
+    size_t done = 0;
+    while (done < sample_count) {
+        size_t n = sample_count - done, bytes = 0;
+        if (n > KORVO_AUDIO_STEREO_FRAME_COUNT) n = KORVO_AUDIO_STEREO_FRAME_COUNT;
+        const size_t wanted = n * KORVO_AUDIO_ACTIVE_CHANNELS * sizeof(audio->rx_frame[0]);
+        const esp_err_t err = i2s_channel_read(audio->i2s_rx, audio->rx_frame, wanted, &bytes,
+                                               timeout_ms);
+        const size_t got = bytes / (KORVO_AUDIO_ACTIVE_CHANNELS * sizeof(audio->rx_frame[0]));
+        for (size_t i = 0; i < got; ++i)
+            samples[done + i] = audio->rx_frame[i * KORVO_AUDIO_ACTIVE_CHANNELS];
+        done += got;
+        if (err != ESP_OK || got != n) break;
+    }
+    return done;
 }
 
 esp_err_t korvo_audio_output_write_mono(korvo_audio_output_t *audio,
@@ -346,7 +385,7 @@ esp_err_t korvo_audio_output_write_mono(korvo_audio_output_t *audio,
                                           audio->tdm_frame,
                                           bytes,
                                           &bytes_written,
-                                          pdMS_TO_TICKS(timeout_ms));
+                                          timeout_ms);
         if (ret != ESP_OK) {
             if (samples_written) {
                 *samples_written = done + bytes_written / (KORVO_AUDIO_ACTIVE_CHANNELS * sizeof(audio->tdm_frame[0]));

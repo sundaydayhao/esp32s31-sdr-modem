@@ -1,0 +1,4 @@
+<network-security-config>
+    <!-- The device API on the local network is HTTP; public map tiles are explicitly HTTPS. -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

@@ -1,23 +1,63 @@
 idf_component_register(
     SRCS
         "app_main.c"
-        "adsb.c"
+        "modem_session.c"
+        "modem_tx.c"
+        "modem_ui.c"
+        "modem_diag.c"
+        "modem_status.c"
+        "waterfall_feed.c"
+        "audio_decim.c"
+        "audio_input.c"
         "display.c"
-        "dsp.c"
-        "fm_receiver.c"
+        "board_korvo.c"
         "korvo_audio.c"
+        "ui_theme.c" "ui_home.c"
+        "ui_i18n.c" "ui_font_14.c" "ui_font_18.c" "ui_font_26.c"
+        "sdr_presets.c"
+        "sdr_map.c"
+        "map_tiles.c"
+        "net_uplink.c"
+        "ble_provision.c"
+        "provision_codec.c"
+        "psk_codec.c"
+        "rx_modem.c"
+        "psk_modes.c"
+        "psk_rx.c"
+        "psk_tx.c"
+        "spectrum.c"
+        "transport.c"
+        "rx_history.c"
+        "web_server.c"
+        "modem_web.c"
+        "http_util.c"
+        "api_auth.c"
+        "device_auth.c"
+        "ota_update.c"
+        "ui.c"
+        "modem_image.c"
+        "voice_protocol.c"
+        "content_service.c"
+        "voice_playout.c"
+        "voice_resample.c"
+        "rsid.c"
         "rtlsdr.c"
         "usb_host_service.c"
-    INCLUDE_DIRS "."
-    REQUIRES
-        esp_lcd
-        esp_driver_gpio
-        esp_driver_i2c
-        esp_driver_i2s
-        esp_codec_dev
-        esp_ringbuf
-        esp_timer
-        lvgl
-        spiffs
-        usb
+        "adsb.c"
+        "dsp.c"
+        "sdr_types.c"
+        "sdr_record.c"
+        "sdr_storage.c"
+        "sdr_demod.c"
+        "sdr_digital.c"
+        "sdr_service.c"
+        "sdr_ook.c"
+        "sdr_audio_stream.c"
+        "sdr_audio_wifi.c"
+        "sdr_scan.c"
+        "sdr_display.c"
+        "sdr_web.c"
+        "sdr_serial.c"
+    INCLUDE_DIRS "." "port"
+    REQUIRES codec2 espressif__esp-dsp espressif__libpng esp_http_client esp-tls mbedtls esp_timer esp_driver_gpio esp_driver_i2s esp_driver_usb_serial_jtag esp_driver_i2c esp_lcd espressif__esp_lvgl_port esp_codec_dev lvgl psk_rtty esp_wifi esp_netif bt esp_event esp_http_server nvs_flash app_update esp_app_format bootloader_support espressif__cjson usb fatfs esp_driver_sdmmc sdmmc
 )

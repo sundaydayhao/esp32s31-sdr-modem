@@ -29,6 +29,10 @@ esp_err_t korvo_audio_output_create(const korvo_audio_output_config_t *config,
                                     korvo_audio_output_t **out);
 void korvo_audio_output_destroy(korvo_audio_output_t *audio);
 esp_err_t korvo_audio_output_set_volume(korvo_audio_output_t *audio, int volume_percent);
+esp_err_t korvo_audio_set_input_gain(korvo_audio_output_t *audio, float gain_db);
+/* Reads slot 0 of the codec ADC. Returns the number of samples read. */
+size_t korvo_audio_read_mono(korvo_audio_output_t *audio, int16_t *samples,
+                             size_t sample_count, uint32_t timeout_ms);
 esp_err_t korvo_audio_output_write_mono(korvo_audio_output_t *audio,
                                         const int16_t *samples,
                                         size_t sample_count,

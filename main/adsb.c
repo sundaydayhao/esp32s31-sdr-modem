@@ -1,6 +1,7 @@
 #include "adsb.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/param.h>
@@ -397,6 +398,7 @@ static void handle_message(adsb_receiver_t *receiver, const uint8_t *message)
                 aircraft->has_position = true;
                 aircraft->latitude = lat;
                 aircraft->longitude = lon;
+                aircraft->last_position_ms = now_ms;
             }
         }
     }
@@ -406,9 +408,17 @@ static void handle_message(adsb_receiver_t *receiver, const uint8_t *message)
     }
 }
 
+bool adsb_aircraft_position_fresh(const adsb_aircraft_t *a, int64_t now_ms)
+{
+    return a && a->has_position && isfinite(a->latitude) && isfinite(a->longitude) &&
+           fabs(a->latitude) <= 90 && fabs(a->longitude) <= 180 &&
+           now_ms >= a->last_position_ms && now_ms - a->last_position_ms <= 15000;
+}
+
 esp_err_t adsb_receiver_create(const adsb_receiver_config_t *config, adsb_receiver_t **out)
 {
     ESP_RETURN_ON_FALSE(config && out, ESP_ERR_INVALID_ARG, TAG, "bad args");
+    ESP_RETURN_ON_FALSE(config->sample_rate_hz == 2000000U, ESP_ERR_INVALID_ARG, TAG, "ADS-B needs 2 MS/s");
     adsb_receiver_t *receiver = (adsb_receiver_t *)calloc(1, sizeof(*receiver));
     ESP_RETURN_ON_FALSE(receiver, ESP_ERR_NO_MEM, TAG, "no memory");
     receiver->sample_rate_hz = config->sample_rate_hz ? config->sample_rate_hz : ADSB_DEFAULT_SAMPLE_RATE_HZ;
@@ -447,8 +457,7 @@ void adsb_receiver_push_iq(adsb_receiver_t *receiver, const uint8_t *iq, size_t 
 
     size_t new_samples = len / 2;
     size_t total_samples = receiver->tail_count + new_samples;
-    if (total_samples < ADSB_LONG_MESSAGE_SAMPLES ||
-        !ensure_magnitude_capacity(receiver, total_samples)) {
+    if ((len & 1) || !ensure_magnitude_capacity(receiver, total_samples)) {
         return;
     }
 
@@ -459,8 +468,8 @@ void adsb_receiver_push_iq(adsb_receiver_t *receiver, const uint8_t *iq, size_t 
     }
 
     int end = (int)mag_index - ADSB_LONG_MESSAGE_SAMPLES;
-    int scan_start = MAX(0, (int)receiver->tail_count - 240);
-    for (int offset = scan_start; offset <= end; offset++) {
+    int offset = 0;
+    for (; offset <= end; offset++) {
         if (!has_mode_s_preamble(receiver->magnitudes, offset)) {
             continue;
         }
@@ -483,9 +492,16 @@ void adsb_receiver_push_iq(adsb_receiver_t *receiver, const uint8_t *iq, size_t 
         }
     }
 
-    size_t keep = MIN((size_t)ADSB_TAIL_SAMPLES, mag_index);
+    /* Keep only unexamined samples, including short input fragments. */
+    size_t keep = mag_index - (size_t)offset;
+    if (keep > ADSB_TAIL_SAMPLES) keep = ADSB_TAIL_SAMPLES;
     memcpy(receiver->tail, receiver->magnitudes + mag_index - keep, keep * sizeof(receiver->tail[0]));
     receiver->tail_count = keep;
+}
+
+void adsb_receiver_discontinuity(adsb_receiver_t *receiver)
+{
+    if (receiver) receiver->tail_count = 0;
 }
 
 void adsb_receiver_get_status(adsb_receiver_t *receiver, adsb_status_t *out)
