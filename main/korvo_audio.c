@@ -299,6 +299,12 @@ void korvo_audio_output_destroy(korvo_audio_output_t *audio)
         esp_codec_dev_delete(audio->codec_dev);
         audio->codec_dev = NULL;
     }
+    /* Interfaces outlive the device; free them so a retry of
+     * korvo_audio_output_create does not add a second I2C device. */
+    if (audio->codec_if) { (void)audio_codec_delete_codec_if(audio->codec_if); audio->codec_if = NULL; }
+    if (audio->gpio_if) { (void)audio_codec_delete_gpio_if(audio->gpio_if); audio->gpio_if = NULL; }
+    if (audio->ctrl_if) { (void)audio_codec_delete_ctrl_if(audio->ctrl_if); audio->ctrl_if = NULL; }
+    if (audio->data_if) { (void)audio_codec_delete_data_if(audio->data_if); audio->data_if = NULL; }
     if (audio->i2s_tx) {
         (void)i2s_channel_disable(audio->i2s_tx);
         (void)i2s_del_channel(audio->i2s_tx);

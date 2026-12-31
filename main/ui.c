@@ -10,6 +10,7 @@
 #include "driver/uart.h"
 #include "driver/usb_serial_jtag.h"
 #include "esp_log.h"
+#include "hal/uart_ll.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_crc.h"
@@ -18,6 +19,10 @@
 
 static const char *TAG = "ui";
 static char s_serial_cmd[320];
+/* Room for a pasted batch of commands while the UI task is busy. */
+#define UART_RX_BUFFER_SIZE 2048
+/* The IDF driver's own RX-full threshold (UART_FULL_THRESH_DEFAULT). */
+#define UART_RX_FULL_THRESHOLD 120
 static size_t s_serial_cmd_len;
 static int s_dump_pending;
 
@@ -426,21 +431,44 @@ static int parse_serial_control_command(const char *cmd, const display_state_t *
     return 0;
 }
 
+/* Recovers a stalled UART0 RX. The IDF driver clears the RX timeout when it
+ * re-enables RX after its ring buffer was full, so bytes that arrived
+ * meanwhile can wait in the hardware FIFO for the next keystroke. A low
+ * full threshold makes the driver fetch them; it is restored once empty. */
+static void kick_stalled_uart_rx(void)
+{
+    static uint8_t polls_with_data;
+    static bool lowered;
+    if (uart_ll_get_rxfifo_len(UART_LL_GET_HW(UART_NUM_0)) == 0) {
+        polls_with_data = 0;
+        if (lowered && uart_set_rx_full_threshold(UART_NUM_0, UART_RX_FULL_THRESHOLD) == ESP_OK) lowered = false;
+    } else if (polls_with_data < 3 && ++polls_with_data == 3 && !lowered) {
+        ESP_LOGW(TAG, "UART RX bytes stuck in the FIFO; fetching them");
+        lowered = uart_set_rx_full_threshold(UART_NUM_0, 1) == ESP_OK;
+    }
+}
+
 static control_cmd_t poll_serial_command(const display_state_t *display_state)
 {
     control_cmd_t event = { .type = CONTROL_NONE };
-    uint8_t data[32];
-    int len;
+    /* Kept across calls: a line that yields an event returns early, and the
+     * bytes after it (a pasted second command) are handled on the next poll. */
+    static uint8_t data[32];
+    static int len, pos;
 
-    do {
-        len = usb_serial_jtag_read_bytes(data, sizeof(data), 0);
-        /* The Korvo-1 debug connector is usually the UART bridge. */
-        if (len <= 0) len = uart_read_bytes(UART_NUM_0, data, sizeof(data), 0);
-        if (len <= 0) {
-            break;
+    for (;;) {
+        if (pos >= len) {
+            pos = 0;
+            len = usb_serial_jtag_read_bytes(data, sizeof(data), 0);
+            /* The Korvo-1 debug connector is usually the UART bridge. */
+            if (len <= 0) len = uart_read_bytes(UART_NUM_0, data, sizeof(data), 0);
+            if (len <= 0) {
+                len = 0;
+                break;
+            }
         }
-        for (int i = 0; i < len; ++i) {
-            const int ch = data[i];
+        while (pos < len) {
+            const int ch = data[pos++];
             if (ch == '\r' || ch == '\n') {
                 if (s_serial_cmd_len > 0) {
                     s_serial_cmd[s_serial_cmd_len] = '\0';
@@ -468,8 +496,9 @@ static control_cmd_t poll_serial_command(const display_state_t *display_state)
                 s_serial_cmd_len = 0;
             }
         }
-    } while (len > 0);
+    }
 
+    kick_stalled_uart_rx();
     return event;
 }
 
@@ -481,7 +510,7 @@ esp_err_t ui_init(void)
         ESP_LOGW(TAG, "USB serial/JTAG RX driver not installed: %s", esp_err_to_name(usb_err));
     }
 
-    usb_err = uart_driver_install(UART_NUM_0, 512, 0, 0, NULL, 0);
+    usb_err = uart_driver_install(UART_NUM_0, UART_RX_BUFFER_SIZE, 0, 0, NULL, 0);
     if (usb_err != ESP_OK) {
         ESP_LOGW(TAG, "UART RX driver not installed: %s", esp_err_to_name(usb_err));
     }

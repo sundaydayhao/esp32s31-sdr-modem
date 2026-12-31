@@ -13,7 +13,9 @@
 #include "esp_check.h"
 #include "esp_log.h"
 #include "esp_heap_caps.h"
+#include "driver/i2c_master.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "esp_timer.h"
 
 static const char *TAG = "audio";
@@ -64,7 +66,19 @@ esp_err_t audio_input_init(void)
         .pa_gpio = CONFIG_FM_RECEIVER_AUDIO_PA_GPIO,
     };
     ESP_RETURN_ON_ERROR(bsp_i2c_init(), TAG, "i2c init");
-    ESP_RETURN_ON_ERROR(korvo_audio_output_create(&config, &s_codec), TAG, "codec init");
+    /* A reset in the middle of an I2C transfer can leave the ES8389 NACKing
+     * its first write on the next boot; that used to abort app_main. Free
+     * the bus with clock pulses and try again before giving up. */
+    esp_err_t ret = ESP_FAIL;
+    for (int attempt = 1; attempt <= 3; ++attempt) {
+        ret = korvo_audio_output_create(&config, &s_codec);
+        if (ret == ESP_OK) break;
+        ESP_LOGW(TAG, "codec init attempt %d failed: %s", attempt, esp_err_to_name(ret));
+        i2c_master_bus_handle_t bus;
+        if (i2c_master_get_bus_handle(CONFIG_TOUCH_I2C_PORT, &bus) == ESP_OK) (void)i2c_master_bus_reset(bus);
+        vTaskDelay(pdMS_TO_TICKS(100 * attempt));
+    }
+    ESP_RETURN_ON_ERROR(ret, TAG, "codec init");
     if (korvo_audio_set_input_gain(s_codec, s_input_gain_db) != ESP_OK) {
         ESP_LOGW(TAG, "set microphone gain failed");
     }
