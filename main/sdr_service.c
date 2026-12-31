@@ -31,6 +31,7 @@ static QueueHandle_t s_free, s_iq, s_decode, s_monitor;
 static rtlsdr_t *s_radio;
 static sdr_status_t s_status;
 static sdr_demod_t *s_demod;
+static volatile unsigned s_fm_bandwidth; /* Hz, 0 = automatic; not persisted */
 static sdr_audio_stream_t *s_phone;
 static dsp_waterfall_t *s_fft;
 static adsb_receiver_t *s_adsb;
@@ -345,7 +346,10 @@ static void worker(void *arg)
                 if (s_active.mode == SDR_ADSB) adsb_receiver_push_iq(s_adsb, block->iq, block->bytes);
                 else {
                     dsp_waterfall_push_iq(s_fft, block->iq, block->bytes);
-                    if (sdr_mode_has_audio(s_active.mode)) sdr_demod_push(s_demod, block->iq, block->bytes);
+                    if (sdr_mode_has_audio(s_active.mode)) {
+                        sdr_demod_set_bandwidth(s_demod, s_fm_bandwidth);
+                        sdr_demod_push(s_demod, block->iq, block->bytes);
+                    }
                     if (s_active.mode == SDR_AIS || s_active.mode == SDR_LBJ)
                         sdr_digital_push(s_digital, block->iq, block->bytes);
                     if (s_active.mode == SDR_OOK) sdr_ook_push(&s_ook, block->iq, block->bytes, SDR_IQ_RATE, ook_frame, NULL);
@@ -622,3 +626,4 @@ bool sdr_service_replay_start(const char *file,sdr_mode_t mode,char *error,size_
     unlock();return ok;
 }
 void sdr_service_replay_stop(void){sdr_storage_stop(NULL);}
+void sdr_service_set_fm_bandwidth(unsigned bandwidth_hz) { s_fm_bandwidth = bandwidth_hz; }

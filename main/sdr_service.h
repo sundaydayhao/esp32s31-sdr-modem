@@ -67,3 +67,5 @@ bool sdr_service_record_start(char *error, size_t size);
 void sdr_service_record_stop(void);
 bool sdr_service_replay_start(const char *file,sdr_mode_t mode,char *error,size_t size);
 void sdr_service_replay_stop(void);
+/* Broadcast FM channel bandwidth in Hz, 0 = follow signal quality. */
+void sdr_service_set_fm_bandwidth(unsigned bandwidth_hz);

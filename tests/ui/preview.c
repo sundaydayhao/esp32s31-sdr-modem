@@ -15,6 +15,7 @@ static lv_indev_data_t test_touch_data;
 static adsb_aircraft_t mock_aircraft[ADSB_MAX_AIRCRAFT];
 static size_t mock_aircraft_count;
 size_t sdr_service_get_aircraft(adsb_aircraft_t *out,size_t cap){size_t n=mock_aircraft_count<cap?mock_aircraft_count:cap;memcpy(out,mock_aircraft,n*sizeof(*out));return n;}
+void sdr_service_set_fm_bandwidth(unsigned bandwidth_hz) { (void)bandwidth_hz; }
 void sdr_service_get_status(sdr_status_t *out)
 {
     *out = mock_sdr;

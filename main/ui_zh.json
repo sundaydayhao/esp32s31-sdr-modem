@@ -7,6 +7,8 @@
   "Receive mode": "接收模式",
   "USB\nLSB\nAM\nWFM\nNFM\nSpectrum\nADS-B aircraft\nBand scan\nSub-GHz receiver\nIQ capture to SD\nCW\nDSB\nSAM\nDRM IF\nAIS\nLBJ\nSD IQ replay": "USB 上边带\nLSB 下边带\nAM 调幅\nWFM 广播\nNFM 窄带调频\n频谱分析\nADS-B 飞机\n频段扫描\nSub-GHz 接收\nIQ 采集至 SD\nCW 等幅报\nDSB 双边带\nSAM 同步调幅\nDRM 中频输出\nAIS 船舶\nLBJ 列车预警\nSD IQ 重放",
   "Receive frequency / MHz": "接收频率 / MHz",
+  "FM filter bandwidth": "FM 滤波带宽",
+  "Auto\n180 kHz\n130 kHz\n100 kHz\n80 kHz": "自动\n180 kHz\n130 kHz\n100 kHz\n80 kHz",
   "China mainland / RX": "中国大陆 / 频段预设",
   "Apply frequency": "应用频率",
   "Receiver settings": "接收设置",

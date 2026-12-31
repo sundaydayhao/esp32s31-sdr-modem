@@ -27,7 +27,7 @@ static double rf_drag_left, rf_drag_span;
 static lv_obj_t *axis_values[3], *axis_ticks[3];
 static lv_obj_t *freq_box, *scan_controls, *apply_button, *settings_button;
 static lv_obj_t *work_progress, *scan_peak_button;
-static lv_obj_t *sub_band_info;
+static lv_obj_t *sub_band_info, *fm_bandwidth, *bandwidth_box;
 static lv_obj_t *replay_controls,*sd_files,*sd_mode,*sd_hint;
 static bool replay_page;
 static uint32_t sd_catalog=UINT32_MAX;
@@ -713,6 +713,7 @@ static void layout(void)
     lv_obj_set_flag(decode,LV_OBJ_FLAG_HIDDEN,current!=UI_APP_SSB||
         (lv_dropdown_get_selected(mode)!=SDR_USB&&lv_dropdown_get_selected(mode)!=SDR_LSB));
     lv_obj_set_y(freq_box,y(sub||choice?188:103));
+    lv_obj_set_flag(bandwidth_box,LV_OBJ_FLAG_HIDDEN,current!=UI_APP_FM);
     lv_obj_set_flag(freq_box,LV_OBJ_FLAG_HIDDEN,scanning||playback);
     lv_obj_set_flag(replay_controls,LV_OBJ_FLAG_HIDDEN,!playback);
     lv_obj_set_flag(sd_hint,LV_OBJ_FLAG_HIDDEN,!iq||scanning||playback);
@@ -753,6 +754,13 @@ static void layout(void)
     if (!adsb)
         ui_label_set_text(details_title, sub ? ui_tr("Sub-GHz receiver") : playback?ui_tr("SD IQ replay"):scanning?ui_tr("Scan progress"):iq?ui_tr("SD IQ capture"):ui_tr("Received content"));
     map_dirty = true;
+}
+static void bandwidth_changed(lv_event_t *e)
+{
+    (void)e;
+    static const unsigned choices[] = {0, 180000, 130000, 100000, 80000};
+    const unsigned n = lv_dropdown_get_selected(fm_bandwidth);
+    if (n < sizeof(choices) / sizeof(choices[0])) sdr_service_set_fm_bandwidth(choices[n]);
 }
 static void variant_changed(lv_event_t *e)
 {
@@ -838,6 +846,10 @@ void sdr_display_init(lv_display_t *display)
     freq_box=lv_obj_create(screen);lv_obj_remove_style_all(freq_box);
     lv_obj_set_pos(freq_box,x(36),y(188));lv_obj_set_size(freq_box,x(192),y(75));
     freq = input(freq_box, ui_tr("Receive frequency / MHz"), 0, 0, 192);
+    bandwidth_box=lv_obj_create(screen);lv_obj_remove_style_all(bandwidth_box);
+    lv_obj_set_pos(bandwidth_box,x(36),y(196));lv_obj_set_size(bandwidth_box,x(192),y(75));
+    small(bandwidth_box,ui_tr("FM filter bandwidth"),0,0,192);
+    fm_bandwidth=dropdown(bandwidth_box,ui_tr("Auto\n180 kHz\n130 kHz\n100 kHz\n80 kHz"),0,23,192,bandwidth_changed);
     sub_band_info=small(screen,"",776,486,212);
     sd_hint=small(screen,ui_tr("SD card status"),36,271,192);
     replay_controls=lv_obj_create(screen);lv_obj_remove_style_all(replay_controls);
