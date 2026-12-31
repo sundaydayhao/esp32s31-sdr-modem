@@ -76,6 +76,21 @@ bool device_auth_get(device_auth_info_t *info){
 static int mock_passkey=-1;
 int ble_provision_passkey(void){return mock_passkey;}
 void sdr_service_replay_stop(void){mock_sdr.replaying=false;mock_sdr.config.enabled=false;mock_sdr.sd.state=SDR_SD_IDLE;}
+/* Station search double: the state machine itself is tested in test_sdr_seek. */
+static unsigned mock_seek_starts, mock_seek_stops;
+bool sdr_service_seek_start(char *error,size_t size)
+{
+    (void)error;(void)size;++mock_seek_starts;
+    mock_sdr.seek_state=SDR_SEEK_SWEEP;mock_sdr.seek_kind=sdr_seek_kind(mock_sdr.config.mode);return true;
+}
+void sdr_service_seek_stop(void){++mock_seek_stops;mock_sdr.seek_state=SDR_SEEK_STOPPED;}
+bool sdr_service_seek_step(int direction,char *error,size_t size)
+{
+    if(!mock_sdr.seek_count){snprintf(error,size,"No stations yet: run a station search");return false;}
+    const int n=sdr_seek_neighbor(mock_sdr.seek_station,mock_sdr.seek_count,mock_sdr.config.frequency_hz,50000,direction);
+    sdr_config_t c=mock_sdr.config;c.frequency_hz=mock_sdr.seek_station[n].hz;
+    return sdr_service_configure(&c,error,size);
+}
 
 static uint16_t framebuffer[BSP_LCD_H_RES * BSP_LCD_V_RES], draw_buffer[BSP_LCD_H_RES * 50];
 static display_state_t state;
@@ -233,6 +248,12 @@ static void tap_at(int px, int py)
     lv_indev_read(test_touch);pump();
 }
 
+static void tap_object(lv_obj_t *o)
+{
+    pump();
+    lv_area_t a;lv_obj_get_coords(o,&a);
+    tap_at((a.x1+a.x2)/2,(a.y1+a.y2)/2);
+}
 static void open_frequency_keyboard(lv_obj_t *field)
 {
     pump();
@@ -538,6 +559,36 @@ static void test_launcher(lv_obj_t *home)
     tap_app(UI_APP_AIRBAND); tap_home(home);
     tap_app(UI_APP_FM); tap_home(home);
     assert(mock_sdr.config.frequency_hz == 99500000);
+
+    /* Station search: Seek, progress while it runs, then step through the list. */
+    tap_app(UI_APP_FM);
+    sdr_display_render(&state);
+    assert(!lv_obj_has_flag(seek_box, LV_OBJ_FLAG_HIDDEN));
+    assert(lv_obj_has_state(seek_next, LV_STATE_DISABLED));
+    tap_object(seek_button);
+    assert(mock_seek_starts == 1 && mock_sdr.seek_state == SDR_SEEK_SWEEP);
+    mock_sdr.seek_progress = 45; mock_sdr.seek_found = 3; mock_sdr.seek_scan_hz = 98700000;
+    sdr_display_render(&state);
+    assert(!strcmp(lv_label_get_text(seek_label), ui_tr("Stop")));
+    screenshot("lcd-app-fm-seek.ppm");
+    tap_object(seek_button);
+    assert(mock_seek_stops == 1);
+    static const uint32_t found[] = {89800000, 99500000, 101200000, 104600000};
+    mock_sdr.seek_state = SDR_SEEK_DONE; mock_sdr.seek_count = 4;
+    for (unsigned n = 0; n < 4; ++n) mock_sdr.seek_station[n] = (sdr_seek_station_t){found[n], 150, 20};
+    sdr_display_render(&state);
+    assert(!lv_obj_has_state(seek_next, LV_STATE_DISABLED));
+    screenshot("lcd-app-fm-stations.ppm");
+    tap_object(seek_next);
+    assert(mock_sdr.config.frequency_hz == 101200000);
+    tap_object(seek_prev); tap_object(seek_prev);
+    assert(mock_sdr.config.frequency_hz == 89800000);
+    tap_object(seek_prev); /* wraps to the top of the band */
+    assert(mock_sdr.config.frequency_hz == 104600000);
+    mock_sdr.seek_state = SDR_SEEK_IDLE; mock_sdr.seek_count = 0;
+    mock_sdr.config.frequency_hz = mock_sdr.active_frequency_hz = 99500000; ++mock_sdr.view_generation;
+    sdr_display_render(&state);
+    tap_home(home);
 
     mock_sdr.recording = true;
     calls = mock_configure_calls;

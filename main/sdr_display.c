@@ -39,6 +39,8 @@ static unsigned scan_zoom = 1;
 static double scan_center;
 static uint8_t *scan_row;
 static lv_obj_t *sub_band_info, *fm_bandwidth, *bandwidth_box;
+/* Station search on the voice pages: previous station, Seek/Stop, next. */
+static lv_obj_t *seek_box, *seek_prev, *seek_button, *seek_label, *seek_next, *seek_info;
 static lv_obj_t *replay_controls,*sd_files,*sd_mode;
 static bool replay_page;
 static uint32_t sd_catalog=UINT32_MAX;
@@ -534,6 +536,41 @@ static void record(lv_event_t *e)
     else if (!sdr_service_record_start(error, sizeof(error)))
         show_error(error);
 }
+static bool seek_running(const sdr_status_t *s) { return s->seek_state == SDR_SEEK_SWEEP || s->seek_state == SDR_SEEK_VERIFY; }
+/* User data 0: Seek/Stop; +1/-1: next/previous station of the last search. */
+static void seek_action(lv_event_t *e)
+{
+    const int action = (int)(intptr_t)lv_event_get_user_data(e);
+    sdr_service_get_status(&snapshot);
+    show_error("");
+    char error[128];
+    if (!action) {
+        if (seek_running(&snapshot)) sdr_service_seek_stop();
+        else if (!sdr_service_seek_start(error, sizeof(error))) show_error(error);
+    } else if (!sdr_service_seek_step(action, error, sizeof(error))) show_error(error);
+}
+static void render_seek(void)
+{
+    const sdr_status_t *s = &snapshot;
+    const bool running = seek_running(s);
+    ui_label_set_text(seek_label, running ? "Stop" : "Seek");
+    lv_obj_set_state(seek_prev, LV_STATE_DISABLED, running || !s->seek_count);
+    lv_obj_set_state(seek_next, LV_STATE_DISABLED, running || !s->seek_count);
+    if (running) {
+        ui_label_set_text_fmt(seek_info, "%u%%  %.3f MHz\n%u found", s->seek_progress,
+                              s->seek_scan_hz / 1e6, s->seek_found);
+        return;
+    }
+    const sdr_seek_kind_t kind = sdr_seek_kind(s->config.mode);
+    sdr_seek_plan_t plan;
+    const uint32_t tolerance = sdr_seek_plan(kind, s->config.frequency_hz, &plan) ? plan.step_hz / 2 : 0;
+    const int at = sdr_seek_find(s->seek_station, s->seek_count, s->config.frequency_hz, tolerance);
+    if (at >= 0) ui_label_set_text_fmt(seek_info, "Station %d of %u", at + 1, s->seek_count);
+    else if (s->seek_count) ui_label_set_text_fmt(seek_info, "%u stations found", s->seek_count);
+    else if (s->seek_state == SDR_SEEK_FAILED) ui_label_set_text(seek_info, "Search failed: no RF samples");
+    else if (s->seek_state == SDR_SEEK_DONE) ui_label_set_text(seek_info, "No stations found");
+    else ui_label_set_text(seek_info, "Seek finds the stations in this band");
+}
 static void inspect_peak(lv_event_t *e)
 {
     (void)e;sdr_service_get_status(&snapshot);
@@ -819,6 +856,10 @@ static void layout(void)
         (lv_dropdown_get_selected(mode)!=SDR_USB&&lv_dropdown_get_selected(mode)!=SDR_LSB));
     lv_obj_set_y(freq_box,y(capture?157:sub||choice?188:103));
     lv_obj_set_flag(bandwidth_box,LV_OBJ_FLAG_HIDDEN,current!=UI_APP_FM);
+    /* CW, DSB and DRM in the shortwave app have no station search. */
+    const bool seekable=!replay_page&&!sub&&(current==UI_APP_FM||current==UI_APP_AIRBAND||current==UI_APP_NFM||
+        current==UI_APP_SSB)&&sdr_seek_kind(lv_dropdown_get_selected(mode))!=SDR_SEEK_NONE;
+    lv_obj_set_flag(seek_box,LV_OBJ_FLAG_HIDDEN,!seekable);
     lv_obj_set_flag(freq_box,LV_OBJ_FLAG_HIDDEN,scanning||playback);
     lv_obj_set_flag(replay_controls,LV_OBJ_FLAG_HIDDEN,!playback);
     /* Scan starts from its Pause/Resume button; replay refreshes from an icon. */
@@ -969,6 +1010,16 @@ void sdr_display_init(lv_display_t *display)
     lv_obj_set_pos(bandwidth_box,x(36),y(196));lv_obj_set_size(bandwidth_box,x(192),y(75));
     small(bandwidth_box,ui_tr("FM filter bandwidth"),0,0,192);
     fm_bandwidth=dropdown(bandwidth_box,ui_tr("Auto\n180 kHz\n130 kHz\n100 kHz\n80 kHz"),0,23,192,bandwidth_changed);
+    /* Below the frequency (and the FM filter), above Apply. */
+    seek_box=lv_obj_create(screen);lv_obj_remove_style_all(seek_box);
+    lv_obj_remove_flag(seek_box,LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_pos(seek_box,x(36),y(288));lv_obj_set_size(seek_box,x(192),y(100));
+    seek_prev=button(seek_box,LV_SYMBOL_PREV,0,0,48,false,seek_action,(void *)(intptr_t)-1);
+    seek_button=button(seek_box,ui_tr("Seek"),56,0,80,true,seek_action,NULL);
+    seek_label=lv_obj_get_child(seek_button,0);
+    seek_next=button(seek_box,LV_SYMBOL_NEXT,144,0,48,false,seek_action,(void *)(intptr_t)1);
+    seek_info=small(seek_box,"",0,52,192);
+    lv_obj_add_flag(seek_box,LV_OBJ_FLAG_HIDDEN);
     sub_band_info=small(screen,"",776,486,212);
     replay_controls=lv_obj_create(screen);lv_obj_remove_style_all(replay_controls);
     lv_obj_set_pos(replay_controls,x(36),y(188));lv_obj_set_size(replay_controls,x(192),y(155));
@@ -1303,6 +1354,7 @@ void sdr_display_render(const display_state_t *state)
     if(lv_obj_get_style_text_font(text,0)!=font)lv_obj_set_style_text_font(text,font,0);
     if(c->mode==SDR_SCANNER&&!c->enabled)
         ui_label_set_text(status,ui_tr("Scan paused / measured peaks retained"));
+    if(!lv_obj_has_flag(seek_box,LV_OBJ_FLAG_HIDDEN))render_seek();
     /* A waterfall line repaints ~140k px (~60 ms of LVGL time). Pause the
      * scroll while a finger is down and just after so taps redraw first. */
     bool touching = lv_display_get_inactive_time(NULL) < 300;
