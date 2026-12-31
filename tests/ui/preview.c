@@ -46,7 +46,20 @@ bool sdr_service_select_modem_input(bool rtl, char *error, size_t size)
 }
 bool sdr_service_record_start(char *error,size_t size) { (void)error;(void)size;mock_sdr.recording=true;return true; }
 void sdr_service_record_stop(void) { mock_sdr.recording=false; }
-bool sdr_storage_refresh(char *error,size_t size){(void)error;(void)size;return true;}
+static unsigned mock_refresh_calls;
+bool sdr_storage_refresh(char *error,size_t size){(void)error;(void)size;++mock_refresh_calls;return true;}
+/* The service's fine peak hold, when a fixture measured one for this range;
+ * otherwise the 512-entry status array stands in for it. */
+static uint8_t mock_detail[SDR_SCAN_DETAIL_BINS];
+static uint32_t mock_detail_start, mock_detail_stop;
+void sdr_service_scan_view(uint32_t lo,uint32_t hi,uint8_t *out,unsigned columns)
+{
+    const sdr_config_t *c=&mock_sdr.config;
+    if(mock_detail_stop&&c->scan_start_hz==mock_detail_start&&c->scan_stop_hz==mock_detail_stop)
+        sdr_scan_view(mock_detail,sdr_scan_detail_bins(mock_detail_start,mock_detail_stop),
+            mock_detail_start,mock_detail_stop,lo,hi,out,columns);
+    else sdr_scan_view(mock_sdr.scan,SDR_FFT_BINS,c->scan_start_hz,c->scan_stop_hz,lo,hi,out,columns);
+}
 bool sdr_service_replay_start(const char *file,sdr_mode_t mode,char *error,size_t size)
 {
     (void)error;(void)size;assert(!strcmp(file,"IQ000001.IQ"));

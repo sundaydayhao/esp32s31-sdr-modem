@@ -48,6 +48,9 @@ sdr_modem_input_t sdr_service_modem_input(void);
 bool sdr_service_select_modem_input(bool rtl_sdr, char *error, size_t size);
 bool sdr_service_reconnect(char *error, size_t size);
 void sdr_service_get_status(sdr_status_t *status);
+/* Scanner peak hold at up to 16384 points, resampled to columns over [lo,hi).
+ * Kept out of sdr_status_t, which is copied every frame. Unmeasured is 0. */
+void sdr_service_scan_view(uint32_t lo_hz, uint32_t hi_hz, uint8_t *out, unsigned columns);
 /* Bounded copy of aircraft seen in the last 60 s. Positions expire after 15 s.
  * A missing/stale position remains in the list, but must not be plotted. */
 size_t sdr_service_get_aircraft(adsb_aircraft_t *out, size_t capacity);
