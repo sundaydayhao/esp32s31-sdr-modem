@@ -47,6 +47,9 @@ static int64_t s_settle_until, s_last_samples;
 static uint32_t s_scan_hz, s_scan_index, s_scan_frames;
 static bool s_dc_report;
 static uint8_t *s_scan_seen;
+/* PSRAM peak hold for zoomed scan views, and the range it was measured over. */
+static uint8_t *s_scan_detail;
+static uint32_t s_detail_start, s_detail_stop;
 static bool s_have_sequence, s_tune_pending;
 static sdr_ook_t s_ook;
 static sdr_digital_t *s_digital;
@@ -166,7 +169,7 @@ static void fft_received(const uint8_t *bins, size_t count, void *ctx)
     memcpy(s_status.fft, bins, count); ++s_status.waterfall_sequence;
     if (s_active.mode == SDR_SCANNER) {
         sdr_scan_accumulate(&s_active,s_active_rf,bins,s_status.scan,s_scan_seen,
-                            &s_status.scan_peak_hz,&s_status.scan_peak_level);
+                            &s_status.scan_peak_hz,&s_status.scan_peak_level,s_scan_detail);
         unsigned seen=0;for(unsigned n=0;n<SDR_FFT_BINS;++n)seen+=s_scan_seen[n];
         s_status.scan_coverage=seen*100/SDR_FFT_BINS;
         ++s_scan_frames;
@@ -305,6 +308,8 @@ static void worker(void *arg)
             s_status.message_count=0;s_status.messages_text[0]=0;
             if(!keep_scan){
                 memset(s_status.scan,0,sizeof(s_status.scan));memset(s_scan_seen,0,SDR_FFT_BINS);
+                memset(s_scan_detail,0,SDR_SCAN_DETAIL_BINS);
+                s_detail_start=s_active.scan_start_hz;s_detail_stop=s_active.scan_stop_hz;
                 s_scan_index=0;s_status.scan_sweeps=s_status.scan_coverage=s_status.scan_peak_hz=0;
                 s_status.scan_peak_level=0;
             }
@@ -416,9 +421,10 @@ esp_err_t sdr_service_init(void)
     s_phone = heap_caps_calloc(1,sizeof(*s_phone),caps);
     iq_block_t *pool = heap_caps_calloc(IQ_BLOCKS, sizeof(*pool), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     s_scan_seen=heap_caps_calloc(SDR_FFT_BINS,1,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
+    s_scan_detail=heap_caps_calloc(SDR_SCAN_DETAIL_BINS,1,MALLOC_CAP_SPIRAM|MALLOC_CAP_8BIT);
     s_demod = heap_caps_calloc(1, sizeof(*s_demod), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
     s_digital = heap_caps_calloc(1, sizeof(*s_digital), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    if (!s_free || !s_iq || !s_decode || !s_monitor || !pool || !s_demod || !s_digital || !s_scan_seen || !s_phone) {
+    if (!s_free || !s_iq || !s_decode || !s_monitor || !pool || !s_demod || !s_digital || !s_scan_seen || !s_scan_detail || !s_phone) {
         ESP_LOGE(TAG, "SDR allocation failed: queues=%d/%d/%d/%d IQ=%d demod=%d internal=%u largest=%u",
                  s_free != NULL, s_iq != NULL, s_decode != NULL, s_monitor != NULL,
                  pool != NULL, s_demod != NULL,
@@ -534,6 +540,14 @@ void sdr_service_get_status(sdr_status_t *out)
     out->record_bytes=out->sd.bytes;out->record_drops=out->sd.gaps;out->record_frequency_hz=out->sd.frequency_hz;
     out->record_id=(uint32_t)strtoul(out->sd.file+2,NULL,10);
     snprintf(out->record_status,sizeof(out->record_status),"%.63s",out->sd.message);
+}
+void sdr_service_scan_view(uint32_t lo, uint32_t hi, uint8_t *out, unsigned columns)
+{
+    if (!s_lock) { memset(out, 0, columns); return; }
+    lock();
+    sdr_scan_view(s_scan_detail, sdr_scan_detail_bins(s_detail_start, s_detail_stop),
+                  s_detail_start, s_detail_stop, lo, hi, out, columns);
+    unlock();
 }
 bool sdr_service_reconnect(char *error, size_t size)
 {
