@@ -1164,9 +1164,14 @@ void sdr_display_render(const display_state_t *state)
     lv_obj_set_flag(rf_empty, LV_OBJ_FLAG_HIDDEN, snapshot.streaming ||
         snapshot.replay_source || (snapshot.config.mode==SDR_SCANNER && snapshot.scan_coverage));
     const sdr_config_t *c = &snapshot.config;
-    lv_obj_set_style_text_font(text,app==2||app==3||c->mode==SDR_AIS||c->mode==SDR_LBJ?&ui_font_14:&ui_font_18,0);
+    /* A local style write re-lays out the label even with the same font. */
+    const lv_font_t *text_font=app==2||app==3||c->mode==SDR_AIS||c->mode==SDR_LBJ?&ui_font_14:&ui_font_18;
+    if(lv_obj_get_style_text_font(text,LV_PART_MAIN)!=text_font)lv_obj_set_style_text_font(text,text_font,0);
     if(c->mode==SDR_SCANNER&&!c->enabled)
         ui_label_set_text(status,ui_tr("Scan paused / measured peaks retained"));
+    /* A waterfall line repaints ~140k px (~60 ms of LVGL time). Pause the
+     * scroll while a finger is down and just after so taps redraw first. */
+    bool touching = lv_display_get_inactive_time(NULL) < 300;
     bool fm = app == 0 && (c->mode == SDR_WFM || c->mode == SDR_NFM || c->mode == SDR_AM);
     lv_obj_set_flag(wave_chart, LV_OBJ_FLAG_HIDDEN, !fm);
     int top = fm ? 242 : 140;
@@ -1181,8 +1186,9 @@ void sdr_display_render(const display_state_t *state)
     }
     else if (fm)
     {
-        for (unsigned n = 0; n < 64; n++)
-            lv_chart_set_value_by_id(wave_chart, wave_series, n, snapshot.waveform[n]);
+        if (!touching)
+            for (unsigned n = 0; n < 64; n++)
+                lv_chart_set_value_by_id(wave_chart, wave_series, n, snapshot.waveform[n]);
         ui_label_set_text_fmt(text, ui_tr("%s / %.3f MHz\n\n48 kHz mono audio\nLevel %u / 32768\n%s"), ui_tr(sdr_mode_name(c->mode)),
                               c->frequency_hz / 1e6, snapshot.audio_level, c->monitor ? ui_tr("Speaker on") : ui_tr("Speaker off"));
     }
@@ -1267,7 +1273,7 @@ void sdr_display_render(const display_state_t *state)
     ui_label_set_text_fmt(axis_values[0], "%.3f", left / 1e6);
     ui_label_set_text_fmt(axis_values[1], "%.3f", (left + right) / 2e6);
     ui_label_set_text_fmt(axis_values[2], "%.3f", right / 1e6);
-    if (pixels && sequence != snapshot.waterfall_sequence && snapshot.streaming)
+    if (pixels && !touching && sequence != snapshot.waterfall_sequence && snapshot.streaming)
     {
         sequence = snapshot.waterfall_sequence;
         const uint8_t *bins = c->mode == SDR_SCANNER ? snapshot.scan : snapshot.fft;

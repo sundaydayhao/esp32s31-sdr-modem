@@ -196,6 +196,10 @@ lv_display_t *bsp_display_start(void)
     lvgl_port_cfg_t port = ESP_LVGL_PORT_INIT_CONFIG();
     port.task_stack = CONFIG_LVGL_TASK_STACK_SIZE;
     port.task_priority = CONFIG_LVGL_TASK_PRIORITY;
+    /* Core 1 belongs to the DSP task (80 % busy during WFM). An unpinned LVGL
+     * task that started there got ~15 % of it, so one frame took 0.8 s and
+     * touches waited that long while core 0 sat idle. */
+    port.task_affinity = 0;
     if (panel_start(&panel) != ESP_OK || lvgl_port_init(&port) != ESP_OK) return NULL;
     const lvgl_port_display_cfg_t display_config = {
         .panel_handle = panel,
