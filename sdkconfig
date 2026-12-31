@@ -4958,58 +4958,6 @@ CONFIG_LIBPNG_PREFER_PSRAM=y
 # end of libpng
 
 #
-# USB-OTG
-#
-# default:
-CONFIG_USB_HOST_CONTROL_TRANSFER_MAX_SIZE=256
-# default:
-CONFIG_USB_HOST_CLIENT_EVENT_HANDLING_PER_CLIENT=y
-# default:
-# CONFIG_USB_HOST_CLIENT_EVENT_HANDLING_ALL_CLIENTS is not set
-# default:
-CONFIG_USB_HOST_HW_BUFFER_BIAS_BALANCED=y
-# default:
-# CONFIG_USB_HOST_HW_BUFFER_BIAS_IN is not set
-# default:
-# CONFIG_USB_HOST_HW_BUFFER_BIAS_PERIODIC_OUT is not set
-
-#
-# Hub Driver Configuration
-#
-
-#
-# Root Port configuration
-#
-CONFIG_USB_HOST_DEBOUNCE_DELAY_MS=800
-CONFIG_USB_HOST_RESET_HOLD_MS=100
-CONFIG_USB_HOST_RESET_RECOVERY_MS=250
-CONFIG_USB_HOST_SET_ADDR_RECOVERY_MS=50
-# default:
-CONFIG_USB_HOST_RESUME_HOLD_MS=30
-# default:
-CONFIG_USB_HOST_RESUME_RECOVERY_MS=20
-# default:
-CONFIG_USB_HOST_SUSPEND_ENTRY_MS=20
-# end of Root Port configuration
-
-# default:
-# CONFIG_USB_HOST_HUBS_SUPPORTED is not set
-# end of Hub Driver Configuration
-
-#
-# Power management
-#
-# end of Power management
-
-# default:
-# CONFIG_USB_HOST_ISR_HANDLER_IN_IRAM is not set
-CONFIG_USB_HOST_ENABLE_ENUM_FILTER_CALLBACK=y
-CONFIG_USB_HOST_DWC_DMA_CAP_MEMORY_IN_PSRAM=y
-# default:
-CONFIG_USB_OTG_SUPPORTED=y
-# end of USB-OTG
-
-#
 # zlib Configurations
 #
 # default:
@@ -5718,6 +5666,58 @@ CONFIG_LV_BUILD_DEMOS=y
 # CONFIG_LV_USE_DEMO_HIGH_RES is not set
 # end of Demos
 # end of LVGL configuration
+
+#
+# USB-OTG
+#
+# default:
+CONFIG_USB_HOST_CONTROL_TRANSFER_MAX_SIZE=256
+# default:
+CONFIG_USB_HOST_CLIENT_EVENT_HANDLING_PER_CLIENT=y
+# default:
+# CONFIG_USB_HOST_CLIENT_EVENT_HANDLING_ALL_CLIENTS is not set
+# default:
+CONFIG_USB_HOST_HW_BUFFER_BIAS_BALANCED=y
+# default:
+# CONFIG_USB_HOST_HW_BUFFER_BIAS_IN is not set
+# default:
+# CONFIG_USB_HOST_HW_BUFFER_BIAS_PERIODIC_OUT is not set
+
+#
+# Hub Driver Configuration
+#
+
+#
+# Root Port configuration
+#
+CONFIG_USB_HOST_DEBOUNCE_DELAY_MS=800
+CONFIG_USB_HOST_RESET_HOLD_MS=100
+CONFIG_USB_HOST_RESET_RECOVERY_MS=250
+CONFIG_USB_HOST_SET_ADDR_RECOVERY_MS=50
+# default:
+CONFIG_USB_HOST_RESUME_HOLD_MS=30
+# default:
+CONFIG_USB_HOST_RESUME_RECOVERY_MS=20
+# default:
+CONFIG_USB_HOST_SUSPEND_ENTRY_MS=20
+# end of Root Port configuration
+
+# default:
+# CONFIG_USB_HOST_HUBS_SUPPORTED is not set
+# end of Hub Driver Configuration
+
+#
+# Power management
+#
+# end of Power management
+
+# default:
+# CONFIG_USB_HOST_ISR_HANDLER_IN_IRAM is not set
+CONFIG_USB_HOST_ENABLE_ENUM_FILTER_CALLBACK=y
+CONFIG_USB_HOST_DWC_DMA_CAP_MEMORY_IN_PSRAM=y
+# default:
+CONFIG_USB_OTG_SUPPORTED=y
+# end of USB-OTG
 # end of Component config
 
 # default:

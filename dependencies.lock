@@ -58,14 +58,12 @@ dependencies:
       type: service
     version: 1.6.59~1
   espressif/usb:
-    component_hash: aea02ec226fdd661ab7fed4e760436e5409773f23a70a42127df97508040a379
     dependencies:
     - name: idf
-      require: private
       version: '>=5.5.3'
     source:
-      registry_url: https://components.espressif.com/
-      type: service
+      path: third_party/espressif__usb
+      type: local
     targets:
     - esp32s2
     - esp32s3
@@ -104,6 +102,6 @@ direct_dependencies:
 - espressif/usb
 - idf
 - lvgl/lvgl
-manifest_hash: 5cefbb040603a9d64bde87f03e7563e5cd1b0105fe3594e41c77f35109fa32e9
+manifest_hash: 400147234b25914ed74985736f6fe1233ba55917e5bf9962da9f7a9b1de558e0
 target: esp32s31
 version: 3.0.0

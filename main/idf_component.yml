@@ -3,7 +3,10 @@ dependencies:
   espressif/esp-dsp: "^1.8.2"
   espressif/libpng: "^1.6"
   espressif/cjson: "^1.7.19"
-  espressif/usb: "^1.0.0"
+  espressif/usb:
+    version: "1.7.0"
+    # Patched copy: a bulk packet error is a transfer error, not an assertion.
+    override_path: "../third_party/espressif__usb"
   espressif/esp_codec_dev: "~1.5.11"
   espressif/esp_lvgl_port: "^2.7.0"
   lvgl/lvgl: "9.5.0"
